@@ -2490,6 +2490,7 @@ function loadCatalog() {
 
         const supported = new Set([
             "with_genres",
+            "with_keywords",
             "without_genres",
             "with_origin_country",
             "with_original_language",
@@ -2661,6 +2662,19 @@ function loadCatalog() {
             );
             return id;
         };
+
+        const keywordGroups = expression(
+            "with_keywords",
+            /^[1-9]\d*$/,
+            value => {
+                const id = Number(value);
+                invariant(
+                    Number.isSafeInteger(id),
+                    "invalid keyword ID"
+                );
+                return id;
+            }
+        );
 
         const releaseRegionGroups = expression(
             "region",
@@ -3070,6 +3084,22 @@ function loadCatalog() {
 
             if (!matches(genreIds, genres)) return false;
 
+            if (keywordGroups !== null) {
+                const keywordBlock = row.details.keywords;
+
+                const keywords = isTv
+                    ? keywordBlock?.results
+                    : keywordBlock?.keywords;
+
+                const keywordIds = Array.isArray(keywords)
+                    ? keywords.map(keyword => keyword.id)
+                    : [];
+
+                if (!matches(keywordIds, keywordGroups)) {
+                    return false;
+                }
+            }
+
             if (excludedGenres !== null
                 && matches(genreIds, excludedGenres)) {
                 return false;
@@ -3125,6 +3155,766 @@ function loadCatalog() {
         });
     }
 
+
+    function normalizeSearchText(value) {
+        return typeof value === "string"
+            ? value.normalize("NFKC")
+                .trim()
+                .replace(/\s+/gu, " ")
+                .toLowerCase()
+            : "";
+    }
+
+    function resolveSearchOptions(type, options) {
+        if (options === undefined) options = {};
+
+        if (
+            options === null ||
+            typeof options !== "object" ||
+            Array.isArray(options) ||
+            (Object.getPrototypeOf(options) !== Object.prototype &&
+             Object.getPrototypeOf(options) !== null)
+        ) {
+            throw new TypeError("Invalid search options");
+        }
+
+        const allowed = new Set([
+            "language", "page", "include_adult"
+        ]);
+
+        if (type === "movie") {
+            allowed.add("primary_release_year");
+            allowed.add("year");
+        }
+
+        if (type === "tv") {
+            allowed.add("first_air_date_year");
+        }
+
+        for (const key of Reflect.ownKeys(options)) {
+            if (!allowed.has(key)) {
+                throw new TypeError("Unsupported search option");
+            }
+        }
+
+        const language = resolveDetailsLanguage(
+            Object.hasOwn(options, "language")
+                ? {language: options.language}
+                : undefined
+        );
+
+        function integer(key, fallback, min, max) {
+            if (!Object.hasOwn(options, key)) return fallback;
+
+            const raw = options[key];
+
+            const value = typeof raw === "string" &&
+                /^\d+$/.test(raw)
+                ? Number(raw)
+                : raw;
+
+            if (!Number.isSafeInteger(value) ||
+                value < min || value > max) {
+                throw new RangeError("Invalid search " + key);
+            }
+
+            return value;
+        }
+
+        const page = integer("page", 1, 1, 500);
+
+        const rawAdult = Object.hasOwn(options, "include_adult")
+            ? options.include_adult
+            : false;
+
+        if (![true, false, "true", "false"].includes(rawAdult)) {
+            throw new TypeError("Invalid search include_adult");
+        }
+
+        const year = integer("year", null, 1, 9999);
+        const primaryYear = integer(
+            "primary_release_year", null, 1, 9999
+        );
+
+        const firstAirYear = integer(
+            "first_air_date_year", null, 1, 9999
+        );
+
+        if (year !== null && primaryYear !== null &&
+            year !== primaryYear) {
+            throw new RangeError("Conflicting search years");
+        }
+
+        return {
+            language,
+            page,
+            includeAdult: rawAdult === true || rawAdult === "true",
+            year: primaryYear ?? firstAirYear ?? year
+        };
+    }
+
+    function paginateCatalogRows(rows, page) {
+        const size = manifest.defaultPageSize;
+
+        return {
+            page,
+            results: rows.slice(
+                (page - 1) * size,
+                page * size
+            ),
+            total_pages: Math.ceil(rows.length / size),
+            total_results: rows.length
+        };
+    }
+
+    function searchAdultAllowed(item, includeAdult) {
+        return item.adult === false ||
+            (includeAdult && item.adult === true);
+    }
+
+    function localizeSearchItem(type, row, options) {
+        const result = clone(row.list);
+        const localized = row.localized[options.language];
+
+        const fields = type === "person"
+            ? ["name"]
+            : [
+                type === "movie" ? "title" : "name",
+                "overview",
+                "poster_path",
+                "backdrop_path"
+            ];
+
+        for (const key of fields) {
+            if (Object.hasOwn(localized, key)) {
+                result[key] = clone(localized[key]);
+            }
+        }
+
+        if (type === "person" &&
+            Array.isArray(result.known_for)) {
+
+            result.known_for = result.known_for
+                .filter(item =>
+                    searchAdultAllowed(
+                        item, options.includeAdult
+                    )
+                )
+                .map(item => {
+                    const mediaType = item.media_type;
+
+                    const media = entityIndexes
+                        .get(mediaType)?.get(item.id);
+
+                    invariant(
+                        media,
+                        "invalid known_for search reference"
+                    );
+
+                    return {
+                        ...localizeSearchItem(
+                            mediaType, media, options
+                        ),
+                        media_type: mediaType
+                    };
+                });
+        }
+
+        return result;
+    }
+
+    function searchCatalog(type, query, options) {
+        if (typeof query !== "string") {
+            throw new TypeError("Invalid search query");
+        }
+
+        const resolved = resolveSearchOptions(type, options);
+        const term = normalizeSearchText(query);
+
+        if (!term) {
+            return paginateCatalogRows([], resolved.page);
+        }
+
+        const types = type === "multi"
+            ? ["movie", "tv", "person"]
+            : [type];
+
+        const matches = [];
+
+        for (const mediaType of types) {
+            const titleKey = mediaType === "movie"
+                ? "title" : "name";
+
+            const originalKey = mediaType === "movie"
+                ? "original_title" : "original_name";
+
+            for (const row of entityIndexes.get(mediaType).values()) {
+                if (!searchAdultAllowed(
+                    row.list, resolved.includeAdult
+                )) continue;
+
+                if (resolved.year !== null) {
+                    const date = mediaType === "movie"
+                        ? row.list.release_date
+                        : row.list.first_air_date;
+
+                    if (!date ||
+                        Number(date.slice(0, 4)) !== resolved.year) {
+                        continue;
+                    }
+                }
+
+                const names = [
+                    row.list[titleKey],
+                    row.list[originalKey],
+                    ...Object.values(row.localized)
+                        .map(value => value[titleKey])
+                ].map(normalizeSearchText);
+
+                let rank = 0;
+
+                if (names.some(name => name === term)) {
+                    rank = 3;
+                } else if (
+                    names.some(name => name.startsWith(term))
+                ) {
+                    rank = 2;
+                } else if (
+                    names.some(name => name.includes(term))
+                ) {
+                    rank = 1;
+                }
+
+                if (!rank) continue;
+
+                const item = localizeSearchItem(
+                    mediaType, row, resolved
+                );
+
+                if (type === "multi") {
+                    item.media_type = mediaType;
+                }
+
+                matches.push({rank, item});
+            }
+        }
+
+        matches.sort((a, b) =>
+            b.rank - a.rank ||
+            (b.item.popularity || 0) -
+                (a.item.popularity || 0) ||
+            a.item.id - b.item.id
+        );
+
+        return paginateCatalogRows(
+            matches.map(match => match.item),
+            resolved.page
+        );
+    }
+
+    function searchMovie(query, options) {
+        return searchCatalog("movie", query, options);
+    }
+
+    function searchTv(query, options) {
+        return searchCatalog("tv", query, options);
+    }
+
+    function searchPerson(query, options) {
+        return searchCatalog("person", query, options);
+    }
+
+    function searchMulti(query, options) {
+        return searchCatalog("multi", query, options);
+    }
+
+
+    function resolveCatalogListOptions(options, regional = false) {
+        if (options === undefined) options = {};
+
+        if (
+            options === null ||
+            typeof options !== "object" ||
+            Array.isArray(options) ||
+            (Object.getPrototypeOf(options) !== Object.prototype &&
+             Object.getPrototypeOf(options) !== null)
+        ) {
+            throw new TypeError("Invalid catalog list options");
+        }
+
+        const allowed = new Set([
+            "language", "page", "include_adult"
+        ]);
+
+        if (regional) allowed.add("region");
+
+        for (const key of Reflect.ownKeys(options)) {
+            if (!allowed.has(key)) {
+                throw new TypeError("Unsupported catalog list option");
+            }
+        }
+
+        const base = {...options};
+        delete base.region;
+
+        const resolved = resolveSearchOptions("multi", base);
+
+        if (regional) {
+            const region = Object.hasOwn(options, "region")
+                ? options.region
+                : manifest.defaultRegion;
+
+            if (typeof region !== "string" ||
+                !/^[a-z]{2}$/i.test(region)) {
+                throw new TypeError("Invalid catalog region");
+            }
+
+            resolved.region = region.toUpperCase();
+
+            if (!getIndex("regions", resolved.region)) {
+                throw new RangeError("Unsupported catalog region");
+            }
+        }
+
+        return resolved;
+    }
+
+    function catalogDateOffset(offset) {
+        const date = new Date(
+            manifest.referenceDate + "T00:00:00.000Z"
+        );
+
+        date.setUTCDate(date.getUTCDate() + offset);
+
+        return date.toISOString().slice(0, 10);
+    }
+
+    function catalogReleased(type, row) {
+        if (type === "person") return true;
+
+        const date = type === "movie"
+            ? row.list.release_date
+            : row.list.first_air_date;
+
+        return typeof date === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+            date <= manifest.referenceDate;
+    }
+
+    function catalogListResponse(
+        types, options, predicate, compare, mixed = false
+    ) {
+        const rows = [];
+
+        for (const type of types) {
+            for (const row of entityIndexes.get(type).values()) {
+                if (!searchAdultAllowed(
+                    row.list, options.includeAdult
+                )) continue;
+
+                if (!predicate(type, row)) continue;
+
+                const item = localizeSearchItem(
+                    type, row, options
+                );
+
+                if (mixed) item.media_type = type;
+
+                rows.push(item);
+            }
+        }
+
+        rows.sort((a, b) =>
+            compare(a, b) || a.id - b.id
+        );
+
+        return paginateCatalogRows(rows, options.page);
+    }
+
+    function compareCatalogPopularity(a, b) {
+        return (b.popularity || 0) - (a.popularity || 0);
+    }
+
+    function validateCatalogMediaType(type, allowed) {
+        if (typeof type !== "string") {
+            throw new TypeError("Invalid catalog media type");
+        }
+
+        if (!allowed.includes(type)) {
+            throw new RangeError("Unsupported catalog media type");
+        }
+    }
+
+    function getTrending(type, window = "week", options) {
+        validateCatalogMediaType(
+            type, ["movie", "tv", "person", "all"]
+        );
+
+        if (typeof window !== "string") {
+            throw new TypeError("Invalid trending window");
+        }
+
+        if (!["day", "week"].includes(window)) {
+            throw new RangeError("Unsupported trending window");
+        }
+
+        const resolved = resolveCatalogListOptions(options);
+
+        return catalogListResponse(
+            type === "all"
+                ? ["movie", "tv", "person"]
+                : [type],
+            resolved,
+            catalogReleased,
+            compareCatalogPopularity,
+            true
+        );
+    }
+
+    function getPopular(type, options) {
+        validateCatalogMediaType(
+            type, ["movie", "tv", "person"]
+        );
+
+        return catalogListResponse(
+            [type],
+            resolveCatalogListOptions(options),
+            catalogReleased,
+            compareCatalogPopularity
+        );
+    }
+
+    function getTopRated(type, options) {
+        validateCatalogMediaType(type, ["movie", "tv"]);
+
+        return catalogListResponse(
+            [type],
+            resolveCatalogListOptions(options),
+            (kind, row) =>
+                catalogReleased(kind, row) &&
+                row.list.vote_count >= 200,
+            (a, b) =>
+                b.vote_average - a.vote_average ||
+                b.vote_count - a.vote_count
+        );
+    }
+
+    function catalogRegionalRelease(row, region, from, to) {
+        const regions = row.details.release_dates?.results || [];
+
+        return regions.some(entry =>
+            entry.iso_3166_1 === region &&
+            (entry.release_dates || []).some(release => {
+                const date = typeof release.release_date === "string"
+                    ? release.release_date.slice(0, 10)
+                    : "";
+
+                return [2, 3].includes(release.type) &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+                    date >= from &&
+                    date <= to;
+            })
+        );
+    }
+
+    function getNowPlaying(options) {
+        const resolved = resolveCatalogListOptions(options, true);
+
+        return catalogListResponse(
+            ["movie"],
+            resolved,
+            (_, row) => catalogRegionalRelease(
+                row,
+                resolved.region,
+                catalogDateOffset(-30),
+                manifest.referenceDate
+            ),
+            compareCatalogPopularity
+        );
+    }
+
+    function getUpcoming(options) {
+        const resolved = resolveCatalogListOptions(options, true);
+
+        return catalogListResponse(
+            ["movie"],
+            resolved,
+            (_, row) => catalogRegionalRelease(
+                row,
+                resolved.region,
+                catalogDateOffset(1),
+                catalogDateOffset(30)
+            ),
+            compareCatalogPopularity
+        );
+    }
+
+    function catalogAirDateIds(from, to) {
+        const ids = new Set();
+
+        for (const row of entityIndexes.get("episode").values()) {
+            const date = row.details.air_date;
+
+            if (
+                typeof date === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+                date >= from &&
+                date <= to
+            ) {
+                ids.add(row.tvId);
+            }
+        }
+
+        return ids;
+    }
+
+    function getOnTheAir(options) {
+        const ids = catalogAirDateIds(
+            manifest.referenceDate,
+            catalogDateOffset(7)
+        );
+
+        return catalogListResponse(
+            ["tv"],
+            resolveCatalogListOptions(options),
+            (_, row) => ids.has(row.id),
+            compareCatalogPopularity
+        );
+    }
+
+    function getAiringToday(options) {
+        const ids = catalogAirDateIds(
+            manifest.referenceDate,
+            manifest.referenceDate
+        );
+
+        return catalogListResponse(
+            ["tv"],
+            resolveCatalogListOptions(options),
+            (_, row) => ids.has(row.id),
+            compareCatalogPopularity
+        );
+    }
+
+
+    const referenceConfiguration = require(
+        "../fixtures/tmdb/configuration.json"
+    );
+
+    function resolveReferenceOptions(options, regional = false) {
+        if (options === undefined) options = {};
+
+        if (
+            options === null ||
+            typeof options !== "object" ||
+            Array.isArray(options) ||
+            (Object.getPrototypeOf(options) !== Object.prototype &&
+             Object.getPrototypeOf(options) !== null)
+        ) {
+            throw new TypeError("Invalid reference options");
+        }
+
+        const allowed = new Set(["language"]);
+
+        if (regional) allowed.add("watch_region");
+
+        for (const key of Reflect.ownKeys(options)) {
+            if (!allowed.has(key)) {
+                throw new TypeError("Unsupported reference option");
+            }
+        }
+
+        const languageOptions = {};
+
+        if (Object.hasOwn(options, "language")) {
+            languageOptions.language = options.language;
+        }
+
+        const language = resolveDetailsLanguage(languageOptions);
+
+        let region;
+
+        if (regional && Object.hasOwn(options, "watch_region")) {
+            if (
+                typeof options.watch_region !== "string" ||
+                !/^[a-z]{2}$/i.test(options.watch_region)
+            ) {
+                throw new TypeError("Invalid watch region");
+            }
+
+            region = options.watch_region.toUpperCase();
+
+            if (!getIndex("regions", region)) {
+                throw new RangeError("Unsupported watch region");
+            }
+        }
+
+        return {language, region};
+    }
+
+    function getWatchProviders(type, options) {
+        validateCatalogMediaType(type, ["movie", "tv"]);
+
+        const {region} = resolveReferenceOptions(options, true);
+
+        const rows = getDataset("providers").providers
+            .filter(row =>
+                row.mediaTypes.includes(type) &&
+                (!region || row.regions.includes(region))
+            )
+            .map(row => {
+                const item = row.details;
+
+                if (region) {
+                    item.display_priority =
+                        item.display_priorities[region] ??
+                        item.display_priority;
+                }
+
+                return item;
+            });
+
+        rows.sort((a, b) =>
+            a.display_priority - b.display_priority ||
+            a.provider_id - b.provider_id
+        );
+
+        return {results: rows};
+    }
+
+    function getWatchRegions(options) {
+        resolveReferenceOptions(options);
+
+        return {
+            results: getDataset("providers").regions
+        };
+    }
+
+    function getCountries(options) {
+        const {language} = resolveReferenceOptions(options);
+
+        const english = new Intl.DisplayNames(
+            ["en"], {type: "region", fallback: "code"}
+        );
+
+        const localized = new Intl.DisplayNames(
+            [language], {type: "region", fallback: "code"}
+        );
+
+        return referenceConfiguration.countryCodes.map(code => ({
+            iso_3166_1: code,
+            english_name: english.of(code),
+            native_name: localized.of(code)
+        }));
+    }
+
+    function getGenres(type, options) {
+        validateCatalogMediaType(type, ["movie", "tv"]);
+
+        const {language} = resolveReferenceOptions(options);
+
+        return {
+            genres: referenceConfiguration.genres[type].map(row => ({
+                id: row.id,
+                name: row[language]
+            }))
+        };
+    }
+
+    function getLanguages(options) {
+        resolveReferenceOptions(options);
+
+        const english = new Intl.DisplayNames(
+            ["en"], {type: "language", fallback: "code"}
+        );
+
+        return referenceConfiguration.languageCodes.map(code => {
+            const native = new Intl.DisplayNames(
+                [code], {type: "language", fallback: "code"}
+            );
+
+            return {
+                iso_639_1: code,
+                english_name: english.of(code),
+                name: native.of(code)
+            };
+        });
+    }
+
+    function getConfiguration() {
+        return JSON.parse(JSON.stringify(
+            referenceConfiguration.configuration
+        ));
+    }
+
+
+    function getList(id, options) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            throw new TypeError("Invalid list id");
+        }
+
+        if (options === undefined) options = {};
+
+        if (
+            options === null ||
+            typeof options !== "object" ||
+            Array.isArray(options) ||
+            (Object.getPrototypeOf(options) !== Object.prototype &&
+             Object.getPrototypeOf(options) !== null)
+        ) {
+            throw new TypeError("Invalid list options");
+        }
+
+        const allowed = new Set(["language", "page"]);
+
+        for (const key of Reflect.ownKeys(options)) {
+            if (!allowed.has(key)) {
+                throw new TypeError("Unsupported list option");
+            }
+        }
+
+        const resolved = resolveSearchOptions(
+            "multi", options
+        );
+
+        const list = getIndex("lists", id);
+
+        if (!list) return null;
+
+        const rows = list.items.map(ref => {
+            const row = getEntity(ref.media_type, ref.id);
+
+            if (!row) {
+                throw new Error(
+                    "Missing list media reference"
+                );
+            }
+
+            const item = localizeSearchItem(
+                ref.media_type, row, resolved
+            );
+
+            item.media_type = ref.media_type;
+
+            return item;
+        });
+
+        const paginated = paginateCatalogRows(
+            rows, resolved.page
+        );
+
+        return {
+            id: list.id,
+            name: list.name,
+            description: list.description,
+            item_count: rows.length,
+            page: paginated.page,
+            total_pages: paginated.total_pages,
+            total_results: paginated.total_results,
+            items: paginated.results
+        };
+    }
+
     function getStats() {
         return {
             entities: Object.fromEntries(
@@ -3156,6 +3946,24 @@ function loadCatalog() {
         getPersonMovieCredits,
         getPersonTvCredits,
         getPersonCombinedCredits,
+        searchMovie,
+        searchTv,
+        searchPerson,
+        searchMulti,
+        getTrending,
+        getPopular,
+        getTopRated,
+        getNowPlaying,
+        getUpcoming,
+        getOnTheAir,
+        getAiringToday,
+        getWatchProviders,
+        getWatchRegions,
+        getCountries,
+        getGenres,
+        getLanguages,
+        getConfiguration,
+        getList,
         getEntities,
         filterDiscover,
         getIndex,

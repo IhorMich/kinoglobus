@@ -1,6 +1,6 @@
 "use strict";
 
-const {test, expect} = require("@playwright/test");
+const {test, expect} = require("../helpers/playwright-fixture.cjs");
 
 const {
     installHttpMock,
@@ -323,7 +323,7 @@ test("ISO-04: local requests and external requests are distinguished", async ({
 });
 
 test("ISO-05: journal and faults do not leak across contexts", async ({
-    browser, context, page
+    diagnosticContext, context, page
 }) => {
     const first = await setup(context, page);
 
@@ -334,7 +334,7 @@ test("ISO-05: journal and faults do not leak across contexts", async ({
 
     expect((await request(page, api())).status).toBe(503);
 
-    const another = await browser.newContext({
+    const another = await diagnosticContext({
         serviceWorkers: "block"
     });
 

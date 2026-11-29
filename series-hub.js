@@ -225,7 +225,11 @@
     queueParallax();return host.firstElementChild;
   }
   function platformResults(rows,selected){return rows.filter(movieCatalog.allows).map(f=>selected==='all'?f:{...f,_hubService:selected});}
-  async function tmdb(path,params={},options={}){return requestTmdb(path,{language:filmLocale,include_adult:'false',...params},options);}
+  async function tmdb(path,params={},options={}){
+    const query={language:filmLocale,include_adult:'false',...params};
+    if(/^tv\/\d+$/.test(path))delete query.include_adult;
+    return requestTmdb(path,query,options);
+  }
   // One filter per selection, shared by every feed. Never silently widen it.
   function buildStreamingFilter(selected, selectedMode, selectedRegion, ids=[]){
     if(selected==='all')return {};
@@ -256,7 +260,6 @@
       String(apiKey||''),
       'tv/'+window.KGSeries.rawId(id),
       filmLocale,
-      'include_adult=false',
       'append_to_response=keywords'
     ]);
   }

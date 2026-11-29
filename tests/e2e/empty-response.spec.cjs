@@ -3,7 +3,7 @@
 const {
     test,
     expect
-} = require("@playwright/test");
+} = require("../helpers/playwright-fixture.cjs");
 
 const {
     installHttpMock

@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require("../helpers/playwright-fixture.cjs");
 
 const ROOT = path.resolve(__dirname, "../..");
 const ORIGIN = "http://127.0.0.1:4173";

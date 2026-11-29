@@ -10,6 +10,16 @@ const TEST_DIR = path.join(ROOT, "tests");
 const REPORT_DIR = path.join(ROOT, "test-results");
 const TIMEOUT_MS = 120000;
 
+const RUN_ID = process.env.MOVEN_TEST_RUN_ID || null;
+
+if (
+    RUN_ID &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(RUN_ID)
+) {
+    console.error("Invalid run identity");
+    process.exit(2);
+}
+
 const args = process.argv.slice(2);
 const syntaxOnly = args.includes("--syntax-only");
 
@@ -142,6 +152,7 @@ function main() {
     const report = {
         schemaVersion: 1,
         runnerVersion: "1.0.0",
+        runId: RUN_ID,
         startedAt,
         finishedAt: new Date().toISOString(),
         commit: commit(),
@@ -165,10 +176,12 @@ function main() {
 
     fs.mkdirSync(REPORT_DIR, { recursive: true });
 
-    const reportPath = path.join(
-        REPORT_DIR,
-        syntaxOnly ? "syntax-latest.json" : "latest.json"
-    );
+    const reportPath = RUN_ID
+        ? path.join(REPORT_DIR, "runs", RUN_ID, "native-source.json")
+        : path.join(
+            REPORT_DIR,
+            syntaxOnly ? "syntax-latest.json" : "latest.json"
+        );
 
     const temporaryPath = reportPath + "." + process.pid + ".tmp";
 
@@ -199,9 +212,34 @@ function main() {
     process.exitCode = success ? 0 : 1;
 }
 
+let lockFd;
+const lock = path.join(REPORT_DIR, ".unified-run.lock");
+
 try {
+    fs.mkdirSync(REPORT_DIR, {recursive: true});
+
+    if (RUN_ID) {
+        if (fs.readFileSync(lock, "utf8") !== RUN_ID) {
+            throw new Error("Native run lock identity mismatch");
+        }
+
+        if (process.argv.includes("--syntax-only")) {
+            throw new Error("Unified native phase requires full mode");
+        }
+    } else {
+        lockFd = fs.openSync(lock, "wx", 0o600);
+        fs.writeFileSync(lockFd, "native:" + process.pid);
+    }
+
     main();
+
 } catch (error) {
     console.error(error);
     process.exitCode = 1;
+
+} finally {
+    if (lockFd !== undefined) {
+        fs.closeSync(lockFd);
+        fs.unlinkSync(lock);
+    }
 }

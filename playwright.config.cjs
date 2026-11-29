@@ -5,6 +5,15 @@ const {
     devices
 } = require("@playwright/test");
 
+const runId = process.env.MOVEN_TEST_RUN_ID || null;
+
+if (
+    runId &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(runId)
+) {
+    throw new Error("Invalid Playwright run identity");
+}
+
 module.exports = defineConfig({
     testDir: "./tests/e2e",
 
@@ -24,22 +33,28 @@ module.exports = defineConfig({
         timeout: 5000
     },
 
-    outputDir: "./test-results/playwright/artifacts",
+    outputDir: process.env.MOVEN_TEST_RUN_ID
+        ? "./test-results/runs/" +
+            process.env.MOVEN_TEST_RUN_ID + "/artifacts"
+        : "./test-results/playwright/artifacts",
 
     reporter: [
         ["list"],
         [
             "html",
             {
-                outputFolder: "./playwright-report",
+                outputFolder: runId
+                    ? "./test-results/runs/" + runId + "/playwright-html"
+                    : "./playwright-report",
                 open: "never"
             }
         ],
         [
             "json",
             {
-                outputFile:
-                    "./test-results/playwright/results.json"
+                outputFile: runId
+                    ? "./test-results/runs/" + runId + "/browser-source.json"
+                    : "./test-results/playwright/results.json"
             }
         ]
     ],
@@ -157,3 +172,28 @@ module.exports = defineConfig({
         stderr: "pipe"
     }
 });
+
+
+// MOVEN_MODERN_CHROMIUM
+// Use full Chromium's modern headless mode instead of
+// the software-rendered Chromium headless shell.
+const modernChromiumProjects = new Set([
+    "mobile-samsung",
+    "mobile-pixel",
+    "tablet-samsung",
+    "tablet-samsung-landscape",
+    "desktop-chromium"
+]);
+
+module.exports.projects = module.exports.projects.map(project =>
+    modernChromiumProjects.has(project.name)
+        ? {
+            ...project,
+            use: {
+                ...project.use,
+                channel: "chromium",
+                headless: true
+            }
+        }
+        : project
+);

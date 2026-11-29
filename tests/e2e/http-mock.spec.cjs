@@ -3,7 +3,7 @@
 const {
     test,
     expect
-} = require("@playwright/test");
+} = require("../helpers/playwright-fixture.cjs");
 
 const {
     installHttpMock,
@@ -273,13 +273,13 @@ test("HTTP Mock 10: interception covers another page", async ({
 });
 
 test("HTTP Mock 11: browser context counters are isolated", async ({
-    browser, context, page
+    diagnosticContext, context, page
 }) => {
     const first = await setup(context, page);
 
     await request(page, api("movie/910001"));
 
-    const another = await browser.newContext({
+    const another = await diagnosticContext({
         serviceWorkers: "block"
     });
 

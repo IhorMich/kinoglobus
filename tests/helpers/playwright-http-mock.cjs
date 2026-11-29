@@ -156,7 +156,7 @@ async function installHttpMock(context, options = {}) {
         });
     });
 
-    return Object.freeze({
+    const control = Object.freeze({
         getJournal() {
             return Object.freeze(
                 journal.map(entry =>
@@ -171,6 +171,11 @@ async function installHttpMock(context, options = {}) {
             return Object.freeze({...counters});
         }
     });
+
+    require("./playwright-diagnostics.cjs")
+        .registerJournal(context, control);
+
+    return control;
 }
 
 module.exports = Object.freeze({

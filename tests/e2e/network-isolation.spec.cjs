@@ -5,7 +5,7 @@ const http = require("node:http");
 const {
     test,
     expect
-} = require("@playwright/test");
+} = require("../helpers/playwright-fixture.cjs");
 
 const {
     installHttpMock
@@ -106,13 +106,13 @@ async function attemptSocket(page, url) {
 test("NET-ISO-01: WebSocket probe cannot be reached", async ({
     page,
     context,
-    browser
+    diagnosticContext
 }) => {
     await withProbe(async probe => {
         // Positive control: without interception,
         // the local server must observe the handshake.
 
-        const control = await browser.newContext({
+        const control = await diagnosticContext({
             serviceWorkers: "block"
         });
 

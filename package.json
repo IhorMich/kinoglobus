@@ -5,7 +5,8 @@
   "description": "Automated tests for Moven",
   "scripts": {
     "test": "node scripts/run-tests.cjs",
-    "test:syntax": "node scripts/run-tests.cjs --syntax-only"
+    "test:syntax": "node scripts/run-tests.cjs --syntax-only",
+    "test:all": "node scripts/run-all-tests.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"

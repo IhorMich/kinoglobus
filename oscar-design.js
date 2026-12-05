@@ -57,8 +57,10 @@
         const p=await findPerson(el.dataset.kgoPerson);
         if(p&&el.isConnected){
           const card=el.closest("[data-kgo-person-card]");if(card){card.dataset.kgPersonId=p.id;card.dataset.kgPersonName=p.name;card.dataset.kgPersonRole="Режиссёр";}
-          const ph=el.querySelector("[data-kgo-ph]");if(ph)ph.remove();
-          if(p.profile_path)el.insertAdjacentHTML("afterbegin",`<img class="w-full h-full object-cover" loading="lazy" alt="" src="https://image.tmdb.org/t/p/w185${p.profile_path}">`);
+          if(p.profile_path){
+            const ph=el.querySelector("[data-kgo-ph]");if(ph)ph.remove();
+            el.insertAdjacentHTML("afterbegin",`<img class="w-full h-full object-cover" loading="lazy" alt="" src="https://image.tmdb.org/t/p/w185${p.profile_path}">`);
+          }
         }
       }catch(e){}
     }));

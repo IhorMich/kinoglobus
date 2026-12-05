@@ -641,6 +641,12 @@
     }
   });
 
+  document.addEventListener('kg-bookmark-change', () => {
+    if (root.dataset.page !== 'catalog') return;
+    const planned = root.querySelector('.kgc-catalog-stats > div:nth-child(2) b');
+    if (planned) planned.textContent = fmt(kgBookmarkIds().length);
+  });
+
   document.addEventListener('kg:watched-change', () => {
     if(root.dataset.page==="country"){
       if(window.KGViewingPreferences?.get("recommendations")){

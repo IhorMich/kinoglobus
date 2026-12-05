@@ -66,13 +66,66 @@
     </div>`;
   }
 
+  function resolveButtonAction(
+    visible, total, uiState = null, busy = false
+  ) {
+    if (!Number.isSafeInteger(visible) ||
+        !Number.isSafeInteger(total) ||
+        visible < 0 ||
+        total < 0 ||
+        visible > total) {
+      throw new Error("Invalid recommendation counts");
+    }
+
+    if (visible < total) {
+      return {
+        action: "local",
+        label: "Ещё",
+        mode: null,
+        disabled: Boolean(busy)
+      };
+    }
+
+    const next = uiState?.nextAction;
+
+    if (next === "exact" || next === "partial") {
+      return {
+        action: "network",
+        label: "Ещё",
+        mode: next,
+        disabled: Boolean(busy)
+      };
+    }
+
+    if (next === "start-partial") {
+      if (uiState.exactComplete !== true ||
+          uiState.partialStarted !== false) {
+        return null;
+      }
+
+      return {
+        action: "network",
+        label: "Также может понравиться",
+        mode: "partial",
+        disabled: Boolean(busy)
+      };
+    }
+
+    return null;
+  }
+
   function moreCard(state) {
-    if (state.visible >= state.items.length) return "";
+    const action = resolveButtonAction(
+      state.visible, state.items.length,
+      state.uiState, Boolean(state.busy)
+    );
+    if (!action) return "";
 
     return `<button type="button"
       data-recommendation-action="more"
+      ${action.disabled ? "disabled" : ""}
       class="grid w-40 shrink-0 self-start aspect-[2/3] place-items-center rounded-xl bg-surface-container-lowest border border-surface-border-subtle text-primary font-label-md text-label-md hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-      ${copy("Ещё")}
+      ${copy(action.label)}
     </button>`;
   }
 
@@ -90,32 +143,79 @@
     }
   }
 
+  function partialBoundaryIndex(state) {
+    const ids = state.uiState?.partialIds;
+
+    if (!Array.isArray(ids) || !ids.length) {
+      return -1;
+    }
+
+    const partial = new Set(ids.map(String));
+
+    return state.items.findIndex(
+      item => partial.has(String(item.id))
+    );
+  }
+
+  function partialBoundary() {
+    return `<div
+      data-recommendation-boundary="partial"
+      class="w-24 shrink-0 self-start aspect-[2/3] flex items-center justify-center px-2 border-l border-surface-border-subtle text-center">
+      <span class="font-label-sm text-label-sm text-on-surface-variant">
+        ${copy("Также может понравиться")}
+      </span>
+    </div>`;
+  }
+
+  function recommendationCards(state, start, end) {
+    const boundary = partialBoundaryIndex(state);
+
+    return state.items.slice(start,end)
+      .map((item,index) =>
+        (start + index === boundary
+          ? partialBoundary()
+          : "") + posterCard(item)
+      ).join("");
+  }
+
   function render(state) {
     state.feed.innerHTML =
       `<div class="${state.type === "tv" ? railClass.replace("-mx-margin-mobile ", "") : railClass}">
-        ${state.items.slice(0,state.visible)
-          .map(posterCard).join("")}
+        ${recommendationCards(state,0,state.visible)}
         ${moreCard(state)}
       </div>`;
   }
 
-  function expand(state, button) {
+  function expand(
+    state, button,
+    targetLimit = state.visible + PAGE_SIZE
+  ) {
     const start = state.visible;
     const rail = button.parentElement;
     const scrollLeft = rail.scrollLeft;
 
+    state.visibleLimit = Math.max(
+      state.visibleLimit,
+      targetLimit
+    );
+
     state.visible = Math.min(
-      start + PAGE_SIZE,
+      state.visibleLimit,
       state.items.length
     );
 
     button.insertAdjacentHTML(
       "beforebegin",
-      state.items.slice(start,state.visible)
-        .map(posterCard).join("")
+      recommendationCards(state,start,state.visible)
     );
 
-    const firstAdded = rail.children[start];
+    const firstAddedId = state.items[start]?.id;
+
+    const firstAdded = [...rail.querySelectorAll(
+      '[data-recommendation-action="film"]'
+    )].find(
+      item => String(item.dataset.id) === String(firstAddedId)
+    );
 
     button.insertAdjacentHTML(
       "afterend", moreCard(state)
@@ -123,11 +223,102 @@
 
     button.remove();
 
-    firstAdded?.querySelector("button")
-      ?.focus({preventScroll:true});
+    firstAdded?.focus({preventScroll:true});
 
     rail.scrollLeft = scrollLeft;
 
+  }
+
+  async function handleMore(state, button) {
+    if (state.busy) return;
+
+    const action = resolveButtonAction(
+      state.visible,
+      state.items.length,
+      state.uiState
+    );
+
+    if (!action) return;
+
+    if (action.action === "local") {
+      expand(state, button);
+      return;
+    }
+
+    const controller =
+      window.KGHomeRecommendationsController;
+
+    const api = state.type === "tv"
+      ? controller?.series
+      : controller;
+
+    if (typeof api?.continueSearch !== "function") {
+      return;
+    }
+
+    const operation = {};
+    const contextKey = state.uiState?.key;
+    const previousVisible = state.visible;
+
+    state.busy = operation;
+    button.disabled = true;
+
+    try {
+      await api.continueSearch(action.mode);
+    } catch (error) {
+      console.warn(
+        "[Moven] Recommendation continuation failed",
+        error
+      );
+    } finally {
+      if (state.busy === operation) {
+        state.busy = null;
+
+        if (!state.element.hidden &&
+            state.uiState?.key === contextKey) {
+          const rail = state.feed.firstElementChild;
+          const currentButton = rail?.querySelector(
+            '[data-recommendation-action="more"]'
+          );
+
+          const scrollLeft = rail?.scrollLeft || 0;
+
+          if (currentButton) {
+            currentButton.disabled = false;
+
+            const target = Math.min(
+              Math.max(
+                state.visibleLimit,
+                previousVisible + PAGE_SIZE
+              ),
+              state.items.length
+            );
+
+            if (state.visible < target) {
+              expand(state, currentButton, target);
+            }
+          }
+
+          if (state.visible > previousVisible) {
+            const firstAddedId =
+              state.items[previousVisible]?.id;
+
+            const firstAdded = [...(
+              rail?.querySelectorAll(
+                '[data-recommendation-action="film"]'
+              ) || []
+            )].find(
+              item => String(item.dataset.id) ===
+                String(firstAddedId)
+            );
+
+            firstAdded?.focus({preventScroll:true});
+
+            if (rail) rail.scrollLeft = scrollLeft;
+          }
+        }
+      }
+    }
   }
 
   function mountMovie() {
@@ -190,7 +381,10 @@
       ),
       detailId: "kg-home-personal-movie-detail",
       items: [],
-      visible: PAGE_SIZE
+      uiState: null,
+      busy: null,
+      visible: PAGE_SIZE,
+      visibleLimit: PAGE_SIZE
     };
 
     states.set("movie",state);
@@ -212,7 +406,8 @@
         button.dataset.recommendationAction;
 
       if (action === "more") {
-        expand(state,button);
+        void handleMore(state,button);
+        return;
       }
 
       if (action === "film") {
@@ -234,14 +429,20 @@
     return state;
   }
 
-  function showMovie(items) {
+  function showMovie(items, uiState = null) {
     const state = mountMovie();
 
-    const preserveState =
-      !state.element.hidden &&
-      state.items.length > 0;
+    const sameContext =
+      state.uiState?.key === uiState?.key;
+    if (!sameContext) state.busy = null;
+    state.uiState = uiState;
 
-    const previousVisible = state.visible;
+    const preserveState = sameContext &&
+      !state.element.hidden;
+
+    if (!sameContext) {
+      state.visibleLimit = PAGE_SIZE;
+    }
 
     const scrollLeft =
       state.feed.firstElementChild?.scrollLeft || 0;
@@ -287,18 +488,23 @@
 
     const requiredVisible = rootIndex >= 0
       ? Math.ceil((rootIndex + 1) / PAGE_SIZE) * PAGE_SIZE
-      : PAGE_SIZE;
+      : 0;
+
+    state.visibleLimit = Math.max(
+      state.visibleLimit,
+      requiredVisible
+    );
 
     state.visible = Math.min(
-      Math.max(
-        preserveState ? previousVisible : PAGE_SIZE,
-        requiredVisible
-      ),
+      state.visibleLimit,
       state.items.length
     );
 
-    if (!state.items.length) {
-      hideMovie();
+    if (!state.items.length && !state.uiState?.nextAction) {
+      state.element.hidden = true;
+      state.element.style.display = "none";
+      state.feed.replaceChildren();
+      state.visible = 0;
       return;
     }
 
@@ -355,7 +561,10 @@
     state.element.style.display = "none";
     state.feed.replaceChildren();
     state.items = [];
+    state.uiState = null;
+    state.busy = null;
     state.visible = PAGE_SIZE;
+    state.visibleLimit = PAGE_SIZE;
   }
 
 
@@ -410,7 +619,10 @@
         "[data-recommendation-feed]"
       ),
       items: [],
-      visible: PAGE_SIZE
+      uiState: null,
+      busy: null,
+      visible: PAGE_SIZE,
+      visibleLimit: PAGE_SIZE
     };
 
     states.set("tv", state);
@@ -425,7 +637,7 @@
       const action = button.dataset.recommendationAction;
 
       if (action === "more") {
-        expand(state, button);
+        void handleMore(state, button);
         return;
       }
 
@@ -443,13 +655,20 @@
     return state;
   }
 
-  function showSeries(items) {
+  function showSeries(items, uiState = null) {
     const state = mountSeries();
 
-    const preserveState =
-      !state.element.hidden && state.items.length > 0;
+    const sameContext =
+      state.uiState?.key === uiState?.key;
+    if (!sameContext) state.busy = null;
+    state.uiState = uiState;
 
-    const previousVisible = state.visible;
+    const preserveState = sameContext &&
+      !state.element.hidden;
+
+    if (!sameContext) {
+      state.visibleLimit = PAGE_SIZE;
+    }
     const scrollLeft =
       state.feed.firstElementChild?.scrollLeft || 0;
 
@@ -482,13 +701,16 @@
 
     state.items = [...unique.values()];
 
-    if (!state.items.length) {
-      hideSeries();
+    if (!state.items.length && !state.uiState?.nextAction) {
+      state.element.hidden = true;
+      state.element.style.display = "none";
+      state.feed.replaceChildren();
+      state.visible = 0;
       return;
     }
 
     state.visible = Math.min(
-      preserveState ? previousVisible : PAGE_SIZE,
+      state.visibleLimit,
       state.items.length
     );
 
@@ -523,7 +745,10 @@
     state.element.style.display = "none";
     state.feed.replaceChildren();
     state.items = [];
+    state.uiState = null;
+    state.busy = null;
     state.visible = PAGE_SIZE;
+    state.visibleLimit = PAGE_SIZE;
   }
 
   window.KGHomeRecommendations = Object.freeze({

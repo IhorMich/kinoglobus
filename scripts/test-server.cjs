@@ -546,6 +546,7 @@ const ALLOWED = new Set(
     "review-editor.js",
     "reviews-page.css",
     "reviews-page.js",
+    "rewatch-storage.js",
     "series-calendar.css",
     "series-calendar.js",
     "series-detail.css",

@@ -434,24 +434,34 @@ function curatedData(films) {
   return {films, total: films.length, totals};
 }
 
+function curatedAvailableFilms(theme,meta){
+  const checked=Array.isArray(meta?.ids)?new Set(meta.ids):null;
+  return theme.films.filter(film=>(!checked||checked.has(film.id))&&movieCatalog.allows(film));
+}
+
 async function loadCuratedTheme(theme, force) {
-  if (!apiKey) return curatedData(theme.films.map(localizeFilmListItem));
+  if (!apiKey) return curatedData(curatedAvailableFilms(theme,META[theme.id]).map(localizeFilmListItem));
   const results = await Promise.allSettled(theme.films.map(film =>
     requestTmdb("movie/" + film.id, {language:filmLocale, append_to_response:"translations"}, {fresh:force})
   ));
+  let incomplete = false;
   const films = theme.films.map((film, i) => {
     const result = results[i];
     if (result.reason?.code === "CATALOG_RESTRICTED") return null;
-    if (result.status !== "fulfilled" || result.value.id !== film.id) return localizeFilmListItem(film);
+    if (result.status !== "fulfilled" || result.value?.id !== film.id) {
+      incomplete = true;
+      return movieCatalog.allows(film) ? localizeFilmListItem(film) : null;
+    }
     const {poster_path, backdrop_path, vote_average, vote_count, popularity} = result.value;
     const title = selectMovieText(result.value, "title").text;
     const overview = selectMovieText(result.value, "overview").text;
     return {...film, title:title || film.title, overview:overview || film.overview, poster_path:poster_path || film.poster_path, backdrop_path:backdrop_path || film.backdrop_path, vote_average, vote_count, popularity};
   });
-  return curatedData(films.filter(Boolean));
+  return {...curatedData(films.filter(Boolean)), _partial:incomplete};
 }
 const themeDataKey=(t,pages)=>t.series?`${t.id}:${pages}:${apiKey}:${filmLocale}`:t.films?t.id:`${t.id}:${pages}`;
 const seriesThemePages=new Map();
+const SERIES_COLLECTION_RULES=4;
 async function seriesThemePage(theme,cc,page,force){
   const key=`${themeDataKey(theme,0)}:${cc}:${page}`;
   const cached=seriesThemePages.get(key);
@@ -459,10 +469,10 @@ async function seriesThemePage(theme,cc,page,force){
   const entry={pending:true};
   entry.promise=(async()=>{
     const params={...qs(theme,cc),without_genres:"10763,10764,10767"};
-    const queries=theme.seriesQueries||[{}];
+    const queries=(theme.seriesQueries||[{}]).map(query=>({...params,...query}));
     const discover=(voteFloor,page,limits)=>Promise.all(queries.map((query,index)=>
       !limits||page<=limits[index]?
-        window.KGSeries.discover({...params,...query,"vote_count.gte":voteFloor,page},{fresh:force}):
+        window.KGSeries.discover({...query,"vote_count.gte":voteFloor,page},{fresh:force}):
         null));
     let voteFloor=60,results;
     if(page===1){
@@ -476,17 +486,92 @@ async function seriesThemePage(theme,cc,page,force){
       if(page>first.lastPage)return {cc,p:page,films:[]};
       results=await discover(voteFloor,page,first.queryLimits);
     }
-    const films=results.flatMap(result=>result?.results||[]).filter(show=>movieCatalog.allows(show)&&show.origin_country?.includes(cc)&&
-      Number(show.vote_count)>=voteFloor&&Number(show.vote_average)>=6.5).map(show=>({...show,_cc:cc}));
+    const films=results.flatMap((result,index)=>{
+      const query=queries[index];
+      const allowedGenres=query.with_genres.split("|").map(Number);
+      const excludedGenres=query.without_genres.split(",").map(Number);
+      return (result?.results||[]).filter(show=>{
+        const genres=Array.isArray(show.genre_ids)?show.genre_ids:[];
+        return movieCatalog.allows(show)&&Array.isArray(show.origin_country)&&show.origin_country.includes(cc)&&
+          Number(show.vote_count)>=voteFloor&&Number(show.vote_average)>=6.5&&
+          allowedGenres.some(genre=>genres.includes(genre))&&
+          excludedGenres.every(genre=>!genres.includes(genre));
+      }).map(show=>({...show,_cc:cc}));
+    });
     const queryLimits=results.map(result=>Math.min(500,result?.total_pages||0));
     const total=results.reduce((sum,result)=>sum+(result?.total_results||0),0);
-    return {cc,p:page,total,lastPage:Math.max(...queryLimits),queryLimits,voteFloor,films};
+    const reports=results.map(result=>result&&{
+      pages:result.total_pages, total:result.total_results, rows:result._kgRankingPage?.count
+    });
+    return {cc,p:page,total,lastPage:Math.max(...queryLimits),queryLimits,voteFloor,films,reports};
   })();
   seriesThemePages.set(key,entry);
   try{return await entry.promise;}
   catch(error){if(seriesThemePages.get(key)===entry)seriesThemePages.delete(key);throw error;}
   finally{entry.pending=false;entry.ts=Date.now();}
 }
+function allSeriesPagesLoaded(entries, country){
+  const pages=new Map(entries.filter(entry=>entry.cc===country).map(entry=>[entry.p,entry.reports]));
+  const first=pages.get(1);
+  return Boolean(first?.length && first.every(({pages:limit,total},index)=>{
+    if(!Number.isSafeInteger(limit)||limit<0||limit>500||!Number.isSafeInteger(total)||total<0)return false;
+    let rows=0;
+    for(let page=1;page<=Math.max(1,limit);page++){
+      const report=pages.get(page)?.[index];
+      if(!report||report.pages!==limit||report.total!==total||!Number.isSafeInteger(report.rows)||report.rows<0)return false;
+      rows+=report.rows;
+    }
+    return rows>=total;
+  }));
+}
+async function verifyMovieCollectionPage(t,cc,films){
+  const genres=new Set(
+    String(t.g).split("|").filter(Boolean).map(Number)
+  );
+
+  const candidates=films.filter(f=>
+    Number.isSafeInteger(Number(f?.id)) &&
+    Number(f.id)>0 &&
+    movieCatalog.allows(f) &&
+    Number.isFinite(Number(f.vote_average)) &&
+    Number(f.vote_average)>=6.5 &&
+    Number.isFinite(Number(f.vote_count)) &&
+    Number(f.vote_count)>=floorOf(cc) &&
+    Array.isArray(f.genre_ids) &&
+    f.genre_ids.some(id=>genres.has(Number(id)))
+  );
+
+  const verified=await settleWithLimit(
+    candidates,4,async film=>{
+      const production=Array.isArray(film.production_countries)
+        ? film.production_countries.map(c=>c?.iso_3166_1).filter(Boolean)
+        : [];
+
+      const origins=Array.isArray(film.origin_country)
+        ? film.origin_country.filter(Boolean)
+        : [];
+
+      const countries=production.length
+        ? production
+        : origins.length
+          ? origins
+          : await homeProductionCountries(film.id);
+
+      return Array.isArray(countries)&&countries.includes(cc)
+        ? {...film,_cc:cc,
+          _collectionCountries:t.cc.filter(code=>countries.includes(code))
+        }
+        : null;
+    }
+  );
+
+  return {
+    films:verified.filter(r=>r.status==="fulfilled"&&r.value)
+      .map(r=>r.value),
+    incomplete:verified.some(r=>r.status==="rejected")
+  };
+}
+
 async function loadTheme(t,pages,force=false){
   const key=themeDataKey(t,pages),cached=themeDataCache.get(key),now=Date.now();
   if(!force&&cached&&now-cached.ts<DAY_MS)return cached.data;
@@ -503,7 +588,9 @@ async function loadTheme(t,pages,force=false){
   const promise=(async()=>{
     if (t.films) {
       const data = await loadCuratedTheme(t, force);
-      if (data.films.some(f => f.poster_path || f.vote_count)) {
+      if (data._partial) {
+        themeDataCache.delete(key);
+      } else if (apiKey) {
         themeDataCache.set(key, {data, ts:Date.now(), date:localDateKey()});
       }
       return data;
@@ -512,20 +599,101 @@ async function loadTheme(t,pages,force=false){
     try{
       for(const cc of t.cc){
         for(let p=1;p<=pages;p++)jobs.push(()=>t.series?seriesThemePage(t,cc,p,force):
-          api({...qs(t,cc),page:p},{fresh:force}).then(r=>({
-            cc,p,total:r.total_results||0,films:(r.results||[]).map(f=>({...f,_cc:cc}))
-          })));
+          api({...qs(t,cc),page:p},{fresh:force}).then(async r=>{
+            const verified=await verifyMovieCollectionPage(t,cc,r.results||[]);
+            return {
+              cc,p,total:r.total_results||0,
+              films:verified.films,
+              incomplete:verified.incomplete,
+            reportedPages:r.total_pages,
+            reportedTotal:r.total_results,
+            rawIds:(r.results||[]).map(f=>Number(f.id))
+              .filter(id=>Number.isSafeInteger(id)&&id>0)
+            };
+          }));
       }
       const results=await settleWithLimit(jobs,3,job=>job());
       const parts=results.filter(r=>r.status==="fulfilled").map(r=>r.value);
       if(!parts.length)throw results[0]?.reason || new Error("Не удалось загрузить подборку.");
-      const partial=parts.length!==jobs.length;
+      const partial=parts.length!==jobs.length||parts.some(x=>x.incomplete);
       const aggregate=selected=>{
         const totals={},pageLimits={},ids=new Set();let films=[];
-        selected.forEach(x=>{if(x.p===1){totals[x.cc]=x.total;pageLimits[x.cc]=x.lastPage||0;}films.push(...x.films.filter(f=>!ids.has(f.id)&&ids.add(f.id)));});
-        const total=Object.values(totals).reduce((a,b)=>a+b,0);
+        selected.forEach(x=>{
+          if(x.p===1){
+            totals[x.cc]=x.total;
+            pageLimits[x.cc]=x.lastPage||0;
+          }
+          for(const f of x.films){
+            if(!ids.has(f.id)){
+              ids.add(f.id);
+              films.push(f);
+            }else if(!t.series){
+              const existing=films.find(item=>item.id===f.id);
+              if(existing){
+                existing._collectionCountries=[...new Set([
+                  ...(existing._collectionCountries||[existing._cc]),
+                  ...(f._collectionCountries||[f._cc])
+                ])];
+              }
+            }
+          }
+        });
+        let total=Object.values(totals).reduce((a,b)=>a+b,0);
+
+        const seriesTotalExact=t.series&&!partial&&t.cc.every(cc=>allSeriesPagesLoaded(selected,cc));
+        if(seriesTotalExact){
+          total=films.length;
+        }else if(!t.series){
+          const complete=t.cc.every(cc=>{
+            const entries=selected.filter(x=>x.cc===cc);
+            const first=entries.find(x=>x.p===1);
+
+            if(!first||
+               !Number.isSafeInteger(first.reportedPages)||
+               first.reportedPages<0||
+               !Number.isSafeInteger(first.reportedTotal)||
+               first.reportedTotal<0||
+               entries.some(x=>x.incomplete)){
+              return false;
+            }
+
+            const last=Math.max(1,first.reportedPages);
+            const required=entries.filter(x=>
+              x.p>=1&&x.p<=last
+            );
+
+            if(new Set(required.map(x=>x.p)).size!==last){
+              return false;
+            }
+
+            if(required.some(x=>
+              x.reportedTotal!==first.reportedTotal||
+              x.reportedPages!==first.reportedPages
+            )){
+              return false;
+            }
+
+            const rawIds=new Set(
+              required.flatMap(x=>x.rawIds||[])
+            );
+
+            return rawIds.size===first.reportedTotal;
+          });
+
+          if(complete){
+            total=films.length;
+
+            for(const cc of t.cc){
+              totals[cc]=films.filter(f=>
+                Array.isArray(f._collectionCountries)
+                  ? f._collectionCountries.includes(cc)
+                  : f._cc===cc
+              ).length;
+            }
+          }
+        }
         films.sort((a,b)=>weighed(b)-weighed(a));
-        return {total,totals,films,pageLimits};
+        return {total,totals,films,pageLimits,seriesTotalExact};
       };
       const data=aggregate(parts);
       if(partial){
@@ -554,24 +722,27 @@ function saveThemeMeta(t,d){
     title:f.title||f.original_title,original_title:f.original_title||""
   }));
   const ids=d.films.map(f=>Number(f.id)).filter(Number.isSafeInteger);
-  const meta={n:d.total,r:r?r.toFixed(1):"",p:(d.films.find(f=>f.poster_path)||{}).poster_path||"",b:(d.films.find(f=>f.backdrop_path)||{}).backdrop_path||"",titles,ids,previewLocale:filmLocale,ts:Date.now(),...(t.series?{seriesRules:3}:{})};
+  const meta={n:d.total,r:r?r.toFixed(1):"",p:(d.films.find(f=>f.poster_path)||{}).poster_path||"",b:(d.films.find(f=>f.backdrop_path)||{}).backdrop_path||"",titles,ids,previewLocale:filmLocale,ts:Date.now(),...(t.series?{seriesRules:SERIES_COLLECTION_RULES}:{})};
   META[t.id]=meta;store.set("kgThemeMeta",META);return meta;
 }
 async function loadMeta(t,force=false){
   if (t.films) {
     const cached=META[t.id];
-    if (cached?.p && cached.n===t.films.length && !force && Date.now()-cached.ts<FRESH) return cached;
-    if (!apiKey || !t.films.length) return {...(cached||{}),n:t.films.length};
+    if (Array.isArray(cached?.ids)) return cached;
+    if (cached?.p && !force && Date.now()-cached.ts<FRESH) return cached;
+    if (!apiKey || !t.films.length) return cached || {n:curatedAvailableFilms(t,cached).length};
     if(metaInflight.has(t.id))return metaInflight.get(t.id);
     const request=(async()=>{
       try{
         const result=await requestTmdb("movie/"+t.films[0].id,{language:filmLocale,append_to_response:"translations"},{fresh:force});
         if(result.id!==t.films[0].id)throw new Error("Постер подборки не найден.");
-        const meta={...(cached||{}),n:t.films.length,r:result.vote_average?Number(result.vote_average).toFixed(1):"",p:result.poster_path||"",b:result.backdrop_path||"",ts:Date.now()};
+        const current=META[t.id];
+        if(Array.isArray(current?.ids))return current;
+        const meta={...(current||{}),n:curatedAvailableFilms(t,current).length,r:result.vote_average?Number(result.vote_average).toFixed(1):"",p:result.poster_path||"",b:result.backdrop_path||"",ts:Date.now()};
         META[t.id]=meta;store.set("kgThemeMeta",META);metaRetryAfter.delete(t.id);return meta;
       }catch(error){
         metaRetryAfter.set(t.id,Date.now()+15*60*1000);
-        return cached || {n:t.films.length};
+        return META[t.id] || {n:curatedAvailableFilms(t,cached).length};
       }
     })();
     metaInflight.set(t.id,request);
@@ -579,7 +750,7 @@ async function loadMeta(t,force=false){
   }
   if(metaInflight.has(t.id))return metaInflight.get(t.id);
   const m=META[t.id];
-  if(!force&&m?.previewLocale===filmLocale&&(!t.series||m.seriesRules===3)&&Date.now()-m.ts<FRESH)return m;
+  if(!force&&m?.previewLocale===filmLocale&&(!t.series||m.seriesRules===SERIES_COLLECTION_RULES)&&Date.now()-m.ts<FRESH)return m;
   if((metaRetryAfter.get(t.id)||0)>Date.now()){if(m)return m;throw new Error("Метаданные подборки временно недоступны.");}
   const request=(async()=>{
     try{
@@ -906,6 +1077,16 @@ function syncLayout(root,layout,scope){
     ["text-text-muted","hover:text-primary"].forEach(name=>button.classList.toggle(name,!active));
   });
 }
+function collectionPosterAttribute(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 function collectionPoster(film, size) {
   const urls = [...new Set([
     P(film.localizedPoster?.path, size),
@@ -916,7 +1097,7 @@ function collectionPoster(film, size) {
   const placeholder = '<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-text-muted" aria-hidden="true">movie</span>';
   if (!urls.length) return placeholder;
   const [src, ...fallbacks] = urls;
-  return `${placeholder}<img class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" alt="" src="${esc(src)}" data-collection-poster="${esc(JSON.stringify(fallbacks))}">`;
+  return `${placeholder}<img class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" alt="" src="${esc(src)}" data-collection-poster="${collectionPosterAttribute(JSON.stringify(fallbacks))}">`;
 }
 
 window.KGCollectionPoster = collectionPoster;
@@ -924,7 +1105,18 @@ window.KGCollectionPoster = collectionPoster;
 document.addEventListener("error", event => {
   const image = event.target;
   if (!(image instanceof HTMLImageElement) || !image.hasAttribute("data-collection-poster")) return;
-  const urls = JSON.parse(image.dataset.collectionPoster);
+  let urls;
+  try {
+    urls = JSON.parse(image.dataset.collectionPoster);
+  } catch {
+    image.remove();
+    return;
+  }
+  if (!Array.isArray(urls) ||
+      !urls.every(url => typeof url === "string" && url.length > 0)) {
+    image.remove();
+    return;
+  }
   const next = urls.shift();
   if (!next) {
     image.remove();
@@ -982,12 +1174,15 @@ function collectionGenres(t) {
 function collectionCover(t) {
   return t.series ? t.cover : getThemeCover(t.id);
 }
+function catalogCountValue(t,meta){
+  return t.films?curatedAvailableFilms(t,meta).length:meta?.n;
+}
 function catalogCount(t,meta) {
-  const count=t.films?.length ?? meta?.n;
+  const count=catalogCountValue(t,meta);
   return count===undefined ? "—" : t.series ? seriesCollectionCount(count) : collectionFilmCount(count);
 }
 function collectionExampleNames(t,meta) {
-  const source=t.films || (meta?.previewLocale===filmLocale ? meta.titles : null) || [];
+  const source=t.films?curatedAvailableFilms(t,meta):(meta?.previewLocale===filmLocale?meta.titles:null)||[];
   const live=source.slice(0,3).map(f=>filmLanguage==="original" ? f.original_title||f.title : localizeFilmListItem(f).title);
   const snapshot=window.KGCollectionExamples?.[t.id]?.[filmLanguage] || [];
   return [...new Set([...live,...snapshot].filter(Boolean))].slice(0,3);
@@ -1002,10 +1197,10 @@ function catalogPreview(t,meta) {
   const titles=collectionExampleNames(t,meta);
   const posters=[collectionCover(t),P(meta?.p,"w342")].filter(Boolean);
   const [cover,...fallbacks]=posters;
-  const count=t.films?.length ?? meta?.n;
+  const count=catalogCountValue(t,meta);
   return `<div class="kg-catalog-preview-art" aria-hidden="true">
       <span class="material-symbols-outlined">movie</span>
-      ${cover?`<img alt="" src="${esc(cover)}" loading="lazy" decoding="async" data-collection-poster="${esc(JSON.stringify(fallbacks))}">`:""}
+      ${cover?`<img alt="" src="${esc(cover)}" loading="lazy" decoding="async" data-collection-poster="${collectionPosterAttribute(JSON.stringify(fallbacks))}">`:""}
     </div>
     <div class="kg-catalog-preview-copy font-label-sm text-label-sm">
       ${titles.length?`<strong>${uiText("Флагманы подборки:")}</strong><ul>${titles.map(name=>`<li>${esc(name)}</li>`).join("")}</ul>`:
@@ -1014,7 +1209,7 @@ function catalogPreview(t,meta) {
     </div>`;
 }
 function catalogProgress(card,t,meta) {
-  const ids=t.films?.map(f=>f.id) ?? meta?.ids ?? [];
+  const ids=t.films?curatedAvailableFilms(t,meta).map(film=>film.id):meta?.ids??[];
   const progress=card.querySelector("progress");
   progress.hidden=!ids.length;
   if(ids.length){
@@ -1160,7 +1355,7 @@ ${catalogSortControl(false,sortMode)}
 
 function paintMeta(id){
   const t=T[id];if(!t)return;
-  const m=t.films ? {...(META[id]||{}),n:t.films.length} : META[id];if(!m)return;
+  const m=META[id];if(!m&&!t.films)return;
   const spot=$("spot");
   if(spot?.dataset.t===id)paintCatalogSpot(spot,t,m);
   const card=$("cat-grid")?.querySelector(`.collection-card[data-t="${id}"]`);
@@ -1402,18 +1597,23 @@ function sortCollectionFilms(films,sort){
   return [...films].sort(compare[sort]||compare.rating);
 }
 
-const inCollectionCountry=f=>!D.cc||(D.t.series?f.origin_country?.includes(D.cc):f._cc===D.cc);
+const inCollectionCountry=f=>!D.cc||(
+  D.t.series
+    ? f.origin_country?.includes(D.cc)
+    : D.t.films
+      ? f._cc===D.cc
+      : Array.isArray(f._collectionCountries)
+        ? f._collectionCountries.includes(D.cc)
+        : f._cc===D.cc
+);
 function derived(){
   const original=D.all.filter(inCollectionCountry);
 
-  const a=D.t.series
-    ? original
-    : window.KGViewingPreferences?.filter("collections",original)??original;
+  const a=window.KGViewingPreferences?.filter("collections",original)??original;
   const best=a.slice().sort((x,y)=>weighed(y)-weighed(x))[0];
   const rest=sortCollectionFilms(a.filter(f=>f!==best),D.sort);
   return {best,rest};
 }
-const totalFor=()=>D.cc?(D.totals[D.cc]||0):D.total;
 const moreSeriesPages=()=>D.t.series&&(D.cc?(D.pageLimits[D.cc]||0)>D.pages:Object.values(D.pageLimits).some(max=>max>D.pages));
 const byId=id=>D.all.find(f=>String(f.id)===String(id));
 
@@ -1447,8 +1647,15 @@ function pearlHtml(f,selected=null){
 <p class="font-body-sm text-body-sm text-text-muted kg-clip2 pt-1">${esc(f.overview||uiText("Описания на русском пока нет."))}</p></div></div>
 ${selected?selectedFilmHtml(selected):""}</div></div>`;
 }
+function collectionMoreButton(){
+  return `<button type="button" data-act="more" ${D.loadingMore?"disabled aria-busy=\"true\"":""} class="w-full py-3 rounded-xl bg-surface-panel hover:bg-surface-container-low text-primary text-center font-label-md text-label-md font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"><span class="material-symbols-outlined text-[18px]">expand_more</span><span>${uiText(D.loadingMore?"Загружаем подборку…":"Показать ещё")}</span></button>`;
+}
+
 function renderFilms(){
   const box=$("cl-films");if(!box)return;
+  const notice=D.partialLoad
+    ? `<p role="status" class="font-micro-caption text-micro-caption text-text-muted">${uiText("Часть данных недоступна.")} ${collectionRetryButton()}</p>`
+    : "";
   const {best,rest}=derived();
   const selectedInList=D.selected&&D.selected._placement==="list";
   let anchorId=null,anchorTop=0;
@@ -1459,34 +1666,27 @@ function renderFilms(){
     const el=[...box.querySelectorAll('[data-act="open"]')].find(e=>String(e.dataset.id)===String(anchorId));
     if(el){const d=el.getBoundingClientRect().top-anchorTop;if(d)window.scrollBy(0,d);}};
   if(!best){
-    const filtered=!D.t.series
-      && window.KGViewingPreferences?.get("collections")
+    const filtered=window.KGViewingPreferences?.get("collections")
       && D.all.some(inCollectionCountry);
-
     const message=D.t.series
-      ?"Подходящих сериалов не нашлось."
-      :filtered
-        ?"В доступной подборке нет непросмотренных фильмов."
-        :"Подходящих фильмов не нашлось.";
+      ? (filtered ? "Среди загруженных сериалов нет непросмотренных." : "Подходящих сериалов не нашлось.")
+      : (filtered ? "В доступной подборке нет непросмотренных фильмов." : "Подходящих фильмов не нашлось.");
 
-    box.innerHTML=`<p role="status" class="font-body-sm text-body-sm text-text-muted px-1">${uiText(message)}</p>`;
+    box.innerHTML=`${notice}<p role="status" class="font-body-sm text-body-sm text-text-muted px-1">${uiText(message)}</p>${moreSeriesPages()?collectionMoreButton():""}`;
     return;
   }
   const list=rest.slice(0,D.shown);
-  const filteredTotal=!D.t.series
-    && window.KGViewingPreferences?.get("collections")
-    ? rest.length
-    : Math.max(totalFor(),list.length+1);
+  const countLabel=D.t.series&&!D.seriesTotalExact?"{opened} из {total} загруженных":"{opened} из {total}";
   const grid=collectionFilmLayout==="grid";
   const listMarkup=grid?filmGridRows(list,row=>{
     const selected=selectedInList&&row.some(f=>String(D.selected.id)===String(f.id))?D.selected:null;
     return `<div class="kg-three-columns kg-film-grid-row" data-collection-grid-row>${row.map(f=>posterTile(f,`data-act="open" data-id="${f.id}" aria-expanded="${String(f.id) === String(selected?.id)}"`)).join("")}</div><div data-collection-grid-detail ${selected?"":"hidden"}>${selected?selectedFilmHtml(selected):""}</div>`;
   }):list.map(f=>filmItem(f)).join("");
   const pearl=pearlHtml(best,selectedInList&&String(D.selected.id)===String(best.id)?D.selected:null);
-  box.innerHTML=pearl+
-  `<div class="flex flex-col gap-space-sm"><div class="flex items-center justify-between gap-2 px-1"><div><h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">${uiText("Отобранные шедевры")}</h3><span class="font-micro-caption text-micro-caption text-text-muted">${uiText("{opened} из {total}", {opened: list.length, total: nf(filteredTotal)})}</span></div>${layoutSwitch(collectionFilmLayout,"collection")}</div>
+  box.innerHTML=notice+pearl+
+  `<div class="flex flex-col gap-space-sm"><div class="flex items-center justify-between gap-2 px-1"><div><h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">${uiText("Отобранные шедевры")}</h3><span class="font-micro-caption text-micro-caption text-text-muted">${uiText(countLabel, {opened: list.length, total: nf(rest.length)})}</span></div>${layoutSwitch(collectionFilmLayout,"collection")}</div>
   <div class="flex flex-col gap-space-sm">${listMarkup}</div>
-  ${rest.length>D.shown||moreSeriesPages()?`<button type="button" data-act="more" ${D.loadingMore?"disabled aria-busy=\"true\"":""} class="w-full py-3 rounded-xl bg-surface-panel hover:bg-surface-container-low text-primary text-center font-label-md text-label-md font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"><span class="material-symbols-outlined text-[18px]">expand_more</span><span>${uiText(D.loadingMore?"Загружаем подборку…":"Показать ещё")}</span></button>`:""}</div>`;
+  ${rest.length>D.shown||moreSeriesPages()?collectionMoreButton():""}</div>`;
   paintWatchedButtons(box);
   keepScroll();
   if (!apiKey) return;
@@ -1499,7 +1699,7 @@ function renderFilms(){
 let collectionPreferencesRefreshPending=false;
 
 function refreshCollectionPreferences(){
-  if(view!=="collection"||!D.t||D.t.series)return;
+  if((view!=="collection"&&view!=="series-collection")||!D.t)return;
   if(!$("cl-films")||!D.all.length)return;
 
   if(D.selected?._placement==="list"){
@@ -1585,6 +1785,10 @@ ${t.cc.length>1?`<div class="flex flex-col gap-1.5 pt-1"><span class="font-micro
   }).catch(()=>{}));
 }
 
+function collectionRetryButton(){
+  return `<button type="button" data-act="retry" class="text-primary underline">${uiText("Повторить")}</button>`;
+}
+
 async function openCollection(id,opt){
   const t=(opt?.series??window.KGSeries.active)?tvThemeFor(id):T[id];
   if(!t)return;
@@ -1592,8 +1796,8 @@ async function openCollection(id,opt){
   if (!opt?.returning) rememberView(destination, id);
   rStop();
   const cached=themeDataCache.get(themeDataKey(t,2));
-  const initial=cached?.data || (t.films ? curatedData(t.films.map(localizeFilmListItem)) : null);
-  D={t,all:initial?initial.films:[],total:initial?initial.total:0,totals:initial?initial.totals:{},pageLimits:initial?.pageLimits||{},pages:2,cc:"",sort:"rating",shown:collectionPageSize(),selected:null,picked:null};
+  const initial=cached?.data || (t.films ? curatedData(curatedAvailableFilms(t,META[t.id]).map(localizeFilmListItem)) : null);
+  D={t,all:initial?initial.films:[],total:initial?initial.total:0,totals:initial?initial.totals:{},pageLimits:initial?.pageLimits||{},seriesTotalExact:initial?.seriesTotalExact||false,pages:2,cc:"",sort:"rating",shown:collectionPageSize(),selected:null,picked:null};
   const selection=D;
   collectionPreferencesRefreshPending=false;
   renderCollection();showView(destination, false);
@@ -1611,7 +1815,9 @@ async function openCollection(id,opt){
     if(D!==selection||view!==destination)return;
     if(r._stale && initial){$("cl-films").insertAdjacentHTML("afterbegin",`<p role="status" class="font-micro-caption text-micro-caption text-text-muted">${uiText("Не удалось обновить данные; показана сохранённая подборка.")}</p>`);return;}
     D.all=r.films;D.total=r.total;D.totals=r.totals;D.pageLimits=r.pageLimits||{};
-    if (!r._partial && !r._stale && (!t.films || r.films.some(f=>f.vote_count))) {
+    D.partialLoad=Boolean(r._partial||r._stale);
+    D.seriesTotalExact=r.seriesTotalExact;
+    if (!r._partial && !r._stale) {
       const meta=saveThemeMeta(t,r);
       if(t.series){
         const card=seriesCollections.querySelector(`.collection-card[data-t="${t.id}"]`);
@@ -1620,14 +1826,18 @@ async function openCollection(id,opt){
     }
     $("cl-count").textContent=t.series?seriesCollectionCount(r.total):collectionFilmCount(r.total);
     renderFilms();
-    if(r._partial || r._stale) $("cl-films").insertAdjacentHTML("afterbegin",`<p role="status" class="font-micro-caption text-micro-caption text-text-muted">${uiText("Часть данных недоступна.")} <button type="button" data-act="retry" class="text-primary underline">${uiText("Повторить")}</button></p>`);
     if(opt&&opt.spin)inPageRoulette();
   }catch(e){
     if(D!==selection||view!==destination)return;
     if(initial){
       $("cl-films").insertAdjacentHTML("afterbegin",`<p role="status" class="font-micro-caption text-micro-caption text-text-muted">${uiText("Не удалось обновить данные; показана сохранённая подборка.")}</p>`);
       console.error("[Moven] Не удалось обновить подборку:",e);
-    }else $("cl-films").innerHTML=`<p class="font-body-sm text-body-sm text-feedback-error px-1">${esc(uiText(e.message||"Не удалось загрузить подборку."))}</p>`;
+    }else{
+      const message=esc(uiText(e.message||"Не удалось загрузить подборку."));
+      $("cl-films").innerHTML=t.series
+        ? `<div class="font-body-sm text-body-sm px-1"><p role="alert" class="text-feedback-error">${message}</p>${collectionRetryButton()}</div>`
+        : `<p class="font-body-sm text-body-sm text-feedback-error px-1">${message}</p>`;
+    }
   }
 }
 
@@ -1643,6 +1853,7 @@ async function showMoreCollection(){
     if(D!==selection||view!=="series-collection")return;
     if(result._partial||result._stale)throw new Error("Partial series collection");
     D.all=result.films;D.total=result.total;D.totals=result.totals;D.pageLimits=result.pageLimits;
+    D.seriesTotalExact=result.seriesTotalExact;
     D.pages=pages;D.shown+=collectionPageSize();
     $("cl-count").textContent=seriesCollectionCount(D.total);
   }catch{
@@ -1754,6 +1965,12 @@ function openFilm(f,placement="list",detailTarget=null,{opener=document.activeEl
     _placement:placement, _detailTarget:detailTarget, _opener:opener, _openerScroll:window.scrollY, _kgRelatedContext:relatedContext,
     _oscarContext:placement==="oscar"
   });
+  if (placement === "oscar") {
+    selected._oscarOpenerViewport = {
+      width: window.innerWidth,
+      height: window.innerHeight
+    };
+  }
   if(relatedNavigation&&previous){selected._relatedPrevious=previous;selected._relatedScroll=previous._relatedScroll??window.scrollY;}
   renderSelectedPanel();
   if (listAnchor?.isConnected) {
@@ -1837,7 +2054,21 @@ function closeInlineFilm(film = D.selected, restoreFocus = true) {
   if (restoreFocus) {
     restoreFilmOpener(film);
     if (panel && film._opener?.isConnected && film._opener !== document.body) {
-      window.KGRestoreFilmScroll(film._openerScroll);
+      const viewport = film._oscarOpenerViewport;
+      const oscarViewportChanged =
+        film._placement === "oscar" &&
+        viewport &&
+        (viewport.width !== window.innerWidth ||
+         viewport.height !== window.innerHeight);
+      if (oscarViewportChanged) {
+        film._opener.scrollIntoView({
+          block: "center",
+          inline: "nearest",
+          behavior: "instant"
+        });
+      } else {
+        window.KGRestoreFilmScroll(film._openerScroll);
+      }
     }
   }
 }
@@ -1964,15 +2195,64 @@ function rStop(){
   snd(()=>stopFilmReelSound());
   setBtn(false);
 }
+const MOVIE_COLLECTION_RECENT_KEY="kgMovieCollectionRecentRecommendations";
+const TV_COLLECTION_RECENT_KEY="kgTvCollectionRecentRecommendations";
+const COLLECTION_RECENT_LIMIT=30;
+
+function collectionRecentKey(theme){
+  return theme.series ? TV_COLLECTION_RECENT_KEY : MOVIE_COLLECTION_RECENT_KEY;
+}
+
+function readCollectionRecent(key){
+  try{
+    const value=JSON.parse(localStorage.getItem(key)||"{}");
+    return value&&typeof value==="object"&&!Array.isArray(value) ? value : {};
+  }catch{
+    return {};
+  }
+}
+
+function collectionRecentIds(history,themeId){
+  const values=Object.hasOwn(history,themeId) ? history[themeId] : [];
+  return Array.isArray(values)
+    ? values.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0).slice(-COLLECTION_RECENT_LIMIT)
+    : [];
+}
+
+function rememberCollectionRecommendation(theme,itemId){
+  const id=Number(itemId);
+  if(!theme.id||!Number.isSafeInteger(id)||id<=0)return;
+  const key=collectionRecentKey(theme);
+  const history=readCollectionRecent(key);
+  history[theme.id]=[...collectionRecentIds(history,theme.id),id].slice(-COLLECTION_RECENT_LIMIT);
+  try{
+    localStorage.setItem(key,JSON.stringify(history));
+  }catch{}
+}
+
+function collectionRoulettePool(theme,candidates){
+  if(!candidates.length)return [];
+  const history=readCollectionRecent(collectionRecentKey(theme));
+  const recent=new Set(collectionRecentIds(history,theme.id));
+  const fresh=candidates.filter(film=>!recent.has(Number(film.id)));
+  return fresh.length?fresh:candidates;
+}
+
 function finishPick(film,token){
   if(token!==R.token||!R.busy)return;
   R.busy=false;D.picked=film;setBtn(false);
   snd(()=>playFilmFoundSound());
   window.KGCinemaReel?.presentTicket($("cl-reel"),film,{country:cname(film._cc||D.cc||D.t.cc[0])});
   window.KGCinemaReel?.updateIMAX(document.getElementById("kg-imax-stage"),film,{country:cname(film._cc||D.cc||D.t.cc[0]),state:"ФИЛЬМ В КАДРЕ"});
-  if(!D.t.series){openFilm(film,"roulette");return;}
-  const host=$("cl-result");
-  presentSeriesWinner(host,film,()=>R.token===token&&D.picked===film&&host.isConnected);
+  if(D.t.series){
+    const host=$("cl-result");
+    presentSeriesWinner(host,film,()=>R.token===token&&D.picked===film&&host.isConnected);
+  }else{
+    openFilm(film,"roulette",null,{opener:$("cl-spin")});
+  }
+  if(token===R.token&&D.picked===film){
+    rememberCollectionRecommendation(D.t,film.id);
+  }
 }
 function presentSeriesWinner(host,film,current){
   const model=window.KGFilmCard.createModel(film);
@@ -1986,14 +2266,17 @@ function presentSeriesWinner(host,film,current){
 async function inPageRoulette(){
   if(R.busy)return;
   if(!D.all.length){toast("Подборка ещё загружается","movie");return;}
-  const inCc=f=>inCollectionCountry(f);
-  const originalPool=D.all.filter(inCc);
-  const candidates=D.t.series
-    ? originalPool
-    : window.KGViewingPreferences?.filter("roulette",originalPool)??originalPool;
+  const originalPool=D.all.filter(inCollectionCountry);
+  const candidates=window.KGViewingPreferences?.filter("roulette",originalPool)??originalPool;
+  const pool=collectionRoulettePool(D.t,candidates);
 
-  const pool=candidates.filter(f=>!seen.has(f.id));
-  if(!pool.length){toast("Все фильмы из выборки уже в истории","history");return;}
+  if(!pool.length){
+    const message=D.t.series
+      ? (originalPool.length ? "Все сериалы из выборки уже просмотрены." : "Подходящих сериалов не нашлось.")
+      : (originalPool.length ? "Все фильмы из выборки уже в истории" : "Подходящих фильмов не нашлось.");
+    toast(message,"history");
+    return;
+  }
   const film=pick(pool);
   const others=shuffle(candidates.filter(f=>f.id!==film.id&&(f.poster_path||D.t.films)));
   const token=++R.token;R.busy=true;R.skip=false;D.picked=null;D.selected=null;
@@ -2491,7 +2774,7 @@ function homeFilmCard(f){
   return `<div class="relative kg-home-film-wrap"><button type="button" data-home-act="open" data-home-meta="${f.id}" data-id="${f.id}" class="block w-full min-w-0 text-left">
 <span class="kg-home-film-poster rounded-xl mb-1.5 bg-surface-container-lowest">${poster}<span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 font-micro-caption text-micro-caption text-primary-container font-bold">★ ${(Number(f.vote_average)||0).toFixed(1)}</span></span>
 <span class="font-label-sm text-label-sm font-bold text-on-surface block truncate">${title}</span>
-<span class="font-micro-caption text-micro-caption text-on-surface-variant block truncate" data-home-director="${f.id}">${esc(credit)}${year?" · "+year:""}</span></button></div>`;
+</button><span class="font-micro-caption text-micro-caption text-on-surface-variant block truncate" data-home-director="${f.id}">${esc(credit)}${year?" · "+year:""}</span></div>`;
 }
 function warmHomePosters(films){
   const connection=navigator.connection;
@@ -2782,7 +3065,7 @@ async function settleWithLimit(items,limit,work){
 }
 async function refreshAllCollections(forceAll=false){
   const results=await settleWithLimit(catalogThemes,4,async t=>{
-    if (t.films) return themeDataCache.get(themeDataKey(t,2))?.data || curatedData(t.films.map(localizeFilmListItem));
+    if (t.films) return themeDataCache.get(themeDataKey(t,2))?.data || curatedData(curatedAvailableFilms(t,META[t.id]).map(localizeFilmListItem));
     const cached=themeDataCache.get(themeDataKey(t,2));
     if(!forceAll&&cached&&cached.date===localDateKey()&&Date.now()-cached.ts<DAY_MS)return cached.data;
     const data=await loadTheme(t,2,true);
@@ -2923,7 +3206,8 @@ const seriesCollectionCount=count=>uiText("Сериалов в подборке:
 function visibleTvThemes(){
   const query=tvQuery.trim().toLocaleLowerCase(interfaceLanguage);
   return tvThemes.filter(theme=>(!tvCountry||theme.cc.includes(tvCountry))&&
-    [theme.name,theme.category,theme.region,...theme.cc.map(cname)].some(value=>uiText(value).toLocaleLowerCase(interfaceLanguage).includes(query)));
+    [theme.name,theme.category,theme.region,...theme.cc.map(cname),...gnames(theme)]
+      .some(value=>uiText(value).toLocaleLowerCase(interfaceLanguage).includes(query)));
 }
 
 function sortTvCatalog(){

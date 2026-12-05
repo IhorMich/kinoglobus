@@ -726,6 +726,7 @@
         localStorage.setItem(notesKey,JSON.stringify(next));
         try{if(options.commit&&!await options.commit(value))throw new Error('watch not saved');}
         catch(error){const current=store.get(notesKey,{})||{};if(prior===undefined)delete current[id];else current[id]=prior;localStorage.setItem(notesKey,JSON.stringify(current));throw error;}
+        if(options.watchAction && options.commit)kgRemoveCompletedBookmark(id);
         const drafts=store.get(draftKey,{})||{};if(Object.hasOwn(drafts,id)){delete drafts[id];store.set(draftKey,drafts);}
         refreshAfterNote(id,value.date);options.onSaved?.();
       },

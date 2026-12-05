@@ -1,5 +1,5 @@
 <!DOCTYPE html><html class="dark kg-launch-pending" lang="ru" data-kg-theme="midnight"><head><meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
 <style>
 html.kg-launch-pending,html.kg-launch-pending body{background:#07060a!important}
 html.kg-launch-pending body>:not(#kg-launch-splash){visibility:hidden!important;opacity:0!important}
@@ -351,7 +351,7 @@ try {
 </div>
 
 <!-- Bridge elements for Moven: Explore engine (visually hidden) -->
-<div id="kg-bridge" style="position:absolute;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none" aria-hidden="true">
+<div id="kg-bridge" inert style="position:absolute;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none" aria-hidden="true">
   <button id="go"></button>
   <button id="top1"></button>
   <button id="oscar"></button>
@@ -1675,6 +1675,37 @@ rotatingGroup.add(flagPinGroup);
       globeVisibility.observe(container);
       const settings = document.getElementById("settings");
       let lastGlobeFrame = null;
+    const globeFrameState = {
+        previous: null,
+        interval: null,
+        credit: 0
+    };
+function globeFrameDecision(state, now, interval) {
+    if (state.previous === null ||
+        state.interval !== interval) {
+        state.previous = now;
+        state.interval = interval;
+        state.credit = 0;
+        return true;
+    }
+
+    const delta = Math.max(0, now - state.previous);
+    state.previous = now;
+
+    state.credit = Math.min(
+        interval * 2,
+        state.credit + delta
+    );
+
+    const tolerance = Math.min(interval * 0.45, 2);
+
+    if (state.credit + tolerance < interval) {
+        return false;
+    }
+
+    state.credit -= interval;
+    return true;
+}
       let lastGlobeUpdate = null;
 
       function animate() {
@@ -1682,6 +1713,8 @@ rotatingGroup.add(flagPinGroup);
 
         if (!globeInView || document.hidden || settings.open) {
           lastGlobeFrame = null;
+          globeFrameState.previous = null;
+          globeFrameState.credit = 0;
           lastGlobeUpdate = null;
           return;
         }
@@ -1689,18 +1722,13 @@ rotatingGroup.add(flagPinGroup);
         const now = performance.now();
         const interval = 1000 / graphicsProfile.fps;
 
-        if (lastGlobeFrame !== null &&
-            now - lastGlobeFrame < interval - 1) {
-          return;
-        }
+        if (!globeFrameDecision(globeFrameState, now, interval)) return;
 
         const frameScale = lastGlobeUpdate === null
           ? 1
           : Math.min(4, (now - lastGlobeUpdate) / (1000 / 60));
 
-        lastGlobeFrame = lastGlobeFrame === null
-          ? now
-          : now - Math.max(0, (now - lastGlobeFrame) % interval);
+        lastGlobeFrame = now;
 
         lastGlobeUpdate = now;
 
@@ -2056,6 +2084,20 @@ async function kgToggleBookmark(id, film) {
   document.querySelectorAll(`[data-kg-bookmark="${id}"]`).forEach(button => paintBookmarkButton(button,enabled));
   document.dispatchEvent(new CustomEvent("kg-bookmark-change",{detail:{id,enabled}}));
   return enabled;
+}
+function kgRemoveCompletedBookmark(id) {
+  id = Number(id);
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  if (window.KGSeries?.isSeriesId(id)) return false;
+  const ids = kgBookmarkIds();
+  if (!ids.includes(id)) return false;
+  const details = store.get("kgBookmarkFilms",{}) || {};
+  delete details[id];
+  store.set("kgBookmarkFilms",details);
+  store.set("kgBookmarks",ids.filter(bookmark => bookmark !== id));
+  document.querySelectorAll(`[data-kg-bookmark="${id}"]`).forEach(button => paintBookmarkButton(button,false));
+  document.dispatchEvent(new CustomEvent("kg-bookmark-change",{detail:{id,enabled:false}}));
+  return true;
 }
 function bookmarkLabel(enabled) {
   return uiText(enabled ? "Убрать из закладок" : "Сохранить в закладки");
@@ -2572,7 +2614,9 @@ async function requestTmdb(endpoint, params, options={}) {
     }
 
     if (!r.ok) {
-      throw new Error("TMDB недоступен, попробуйте ещё раз.");
+      const error = new Error("TMDB недоступен, попробуйте ещё раз.");
+      error.status = r.status;
+      throw error;
     }
 
     return await r.json();
@@ -2723,10 +2767,10 @@ function tagPool(result,q){
 async function getPool(cc,q){
   q=q||currentQuery();
   const key=[window.KGSeries?.active?"tv":"movie",cc,q.g,q.worst,q.rmin,q.rmax,q.y,q.yto,q.seriesSurprise||"",q.light?"L200":"",q.find?"F":"",q.theme||""].join("|");
-  if(!q.wild && key in cache) return cache[key];   // null is cached too: "not enough films"
+  if(!q.wild && key in cache && cache[key] !== null) return cache[key];
   const o={g:q.g,worst:q.worst,rmin:q.rmin,rmax:q.rmax,y:q.y,yto:q.yto,light:q.light,find:q.find,wild:q.wild,seriesSurprise:q.seriesSurprise};
   const result=tagPool(await buildPool(cc,o),q);
-  if(!q.wild) cache[key]=result;
+  if(!q.wild && result !== null) cache[key]=result;
   return result;
 }
 
@@ -4017,6 +4061,27 @@ async function oscarFilms(){
   if (recent.every(result => result.status === "fulfilled")) oscarCache = localized;
   return localized;
 }
+const OSCAR_RECENT_KEY="kgMovie.oscar.recent.v1";
+function oscarRecentIds(){
+  try{
+    const value=JSON.parse(localStorage.getItem(OSCAR_RECENT_KEY)||"[]");
+    return Array.isArray(value)?value.filter(Number.isSafeInteger).slice(-30):[];
+  }catch{return [];}
+}
+function rememberOscar(id){
+  if(!Number.isSafeInteger(id))return;
+  try{
+    const ids=oscarRecentIds().filter(previous=>previous!==id);
+    localStorage.setItem(OSCAR_RECENT_KEY,JSON.stringify([...ids,id].slice(-30)));
+  }catch{}
+}
+function oscarCandidates(all){
+  const left=all.filter(f=>!seen.has(f.id)&&rouletteAllows(f));
+  const recent=new Set(oscarRecentIds());
+  const unused=left.filter(f=>!recent.has(f.id));
+  return unused.length?unused:left;
+}
+
 async function spinOscar(){
   if(window.KGSeries?.active)return window.KGSeriesDiscovery.spinEmmy();
   if ($("go").disabled) return;
@@ -4026,7 +4091,7 @@ async function spinOscar(){
   lockSpin(uiText("Ищем фильм…"));
   try{
     reelStart();
-    const left=(await oscarFilms()).filter(f=>!seen.has(f.id)&&rouletteAllows(f));
+    const left=oscarCandidates(await oscarFilms());
     if(!left.length){$("err").textContent="Все лауреаты из списка уже в истории. Сбросьте историю, чтобы смотреть их снова.";return;}
     const film=pick(left);
     let cc=(film.origin_country&&film.origin_country[0])||"US";
@@ -4052,6 +4117,7 @@ async function spinOscar(){
     const reelFilms = shuffle(all.filter(f => f.poster_path && f.id !== film.id)).slice(0, 40);
     reelFilms.push(film);
     await presentFilmSearchResult(cc, {films:reelFilms, oscar:true, votes:film.vote_count || 0, total:all.length}, film, false);
+    rememberOscar(film.id);
   }catch(e){$("err").textContent=e.message}
   finally{reelAbort();unlockSpin();}
 }
@@ -4094,10 +4160,15 @@ async function spin(countryCode = ""){
     );
     const order=q.seriesSurprise&&!q.countries?window.KGSeriesDiscovery.countryOrder(shuffled,cur?.cc):shuffled;
     const cap=q.countries?order.length:Math.min(order.length,18);
+    const countrySearchErrors=[];
     for(let i=0;i<cap;i+=3){   // проверяем небольшими параллельными партиями, чтобы поиск оставался отзывчивым
       const batch=order.slice(i,i+3);
       if (!filmOnly) lockSpin(`<span class="spin">🌍</span> Проверяем страны ${i+1}–${Math.min(i+batch.length,cap)} из ${cap}…`);
-      const pools=await Promise.all(batch.map(cc=>getPool(cc,q).catch(error=>{console.warn("[Moven: Explore] country search",cc,error);return null;})));
+      const pools=await Promise.all(batch.map(cc=>getPool(cc,q).catch(error=>{
+        console.warn("[Moven: Explore] country search",cc,error);
+        countrySearchErrors.push(error);
+        return null;
+      })));
       for(let k=0;k<batch.length;k++){
         const pool=pools[k];
         if(!pool) continue;                   // too few films
@@ -4116,7 +4187,24 @@ async function spin(countryCode = ""){
         return;
       }
     }
-    $("err").textContent="Подходящих фильмов не нашлось. Смягчите фильтры или сбросьте историю.";
+    if (countrySearchErrors.length) {
+      const errors=countrySearchErrors;
+      if (errors.some(error=>error?.status===429)) {
+        $("err").textContent="Превышен лимит запросов TMDB. Попробуйте немного позже.";
+      } else if (errors.some(error=>error?.message==="Ключ не подошёл. Проверьте его и введите заново.")) {
+        $("err").textContent="Ключ не подошёл. Проверьте его и введите заново.";
+      } else if (errors.some(error=>error?.message==="TMDB отвечает слишком долго. Повторите поиск.")) {
+        $("err").textContent="TMDB отвечает слишком долго. Повторите поиск.";
+      } else if (errors.some(error=>error?.name==="TypeError")) {
+        $("err").textContent="Ошибка соединения с TMDB. Проверьте интернет и повторите поиск.";
+      } else if (errors.some(error=>error?.name==="SyntaxError")) {
+        $("err").textContent="Не удалось получить корректные данные TMDB. Повторите поиск.";
+      } else {
+        $("err").textContent="TMDB недоступен, попробуйте ещё раз.";
+      }
+    } else {
+      $("err").textContent="Подходящих фильмов не нашлось. Смягчите фильтры или сбросьте историю.";
+    }
   }catch(e){$("err").textContent=e.message}
   finally{if (!frameOnly) reelAbort();unlockSpin();}
 }
@@ -4938,6 +5026,7 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="personal-recommendations.js?v=2"></script>
 <script src="profile-settings.js?v=25"></script>
 <script src="viewing-note.js?v=4"></script>
+<script src="rewatch-storage.js"></script>
 <script src="cinema-diary.js?v=28"></script>
 <script src="profile-editor.js?v=17"></script>
 <script src="login-page.js?v=9"></script>

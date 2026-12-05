@@ -425,7 +425,7 @@ function hydrate(model, source, refresh, active, onTrailer) {
 }
 
 let dialogSequence = 0;
-async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes = false} = {}) {
+async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes = false, resolveOpener} = {}) {
   const id = Number(film?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return;
   if (apiKey && !movieCatalog.allows(film)) {
@@ -481,7 +481,8 @@ async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes =
   dialog.addEventListener("close",()=>{
     dialog.remove();
     dialog.__kgPoolKeys.forEach(poolKey=>window.KGFilmInteractions?.registerPool(poolKey,null));
-    if (opener?.isConnected) opener.focus({preventScroll:true});
+    const focusTarget=opener?.isConnected ? opener : resolveOpener?.();
+    if (focusTarget?.isConnected) focusTarget.focus({preventScroll:true});
   },{once:true});
   hydrate(model,film,refresh(model),()=>dialog.open&&activeModel===model,()=>{
     if (autoplayTrailer && [...document.querySelectorAll("dialog[open]")].at(-1) === dialog) playTrailer(host.firstElementChild,model,false);

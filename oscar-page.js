@@ -243,7 +243,7 @@
     catch(e){console.warn("[Moven] Не удалось загрузить сведения о лауреате дня:",e);}
   }
   async function loadCountries(root,deps){
-    const request=state.request,films=state.films.slice(0,12),counts=new Map();
+    const request=state.request,films=state.films.slice(0,24),counts=new Map();
     await mapLimit(films,4,async f=>{
       const direct=(f.origin_country||[]).filter(Boolean);
       let countries=direct;

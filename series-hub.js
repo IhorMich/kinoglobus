@@ -219,7 +219,12 @@
       host.addEventListener('click',event=>{
         if(event.target.closest('[data-kg-bookmark]'))return;
         const open=event.target.closest('[data-sh-open]'),film=host.__kgSeriesDiscoveryFilm;
-        if(open&&film&&open.dataset.shOpen===String(film.id))openSeries(film,open.matches('button,a')?open:open.querySelector('.kg-sh-primary')||open);
+        if(!open||!film||open.dataset.shOpen!==String(film.id))return;
+        const opener=open.matches('button,a')?open:open.querySelector('.kg-sh-primary')||open;
+        const button=opener.matches('.kg-sh-showcase-ribbon')?'.kg-sh-showcase-ribbon':'.kg-sh-primary';
+        openSeries(film,opener,{
+          resolveOpener:()=>host.querySelector(`${button}[data-sh-open="${CSS.escape(String(film.id))}"]`)
+        });
       });
     }
     queueParallax();return host.firstElementChild;

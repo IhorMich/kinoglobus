@@ -35,7 +35,7 @@
             const keep=new Set(request.result.filter(x=>Date.now()-x.time<ttl).sort((a,b)=>b.time-a.time).slice(0,12).map(x=>x.key));
             const completed=new Set(request.result.filter(x=>x.complete).map(x=>x.key));
             catalogues.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(!keep.has(c.key))c.delete();c.continue();}};
-            films.openKeyCursor().onsuccess=e=>{const c=e.target.result;if(c){if(!keep.has(c.key))c.delete();c.continue();}};
+            films.openKeyCursor().onsuccess=e=>{const c=e.target.result;if(c){if(!keep.has(c.key))films.delete(c.primaryKey);c.continue();}};
             pages.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(!keep.has(c.value.key)||completed.has(c.value.key)||Date.now()-c.value.time>=ttl)c.delete();c.continue();}};
           };
           tx.oncomplete=tx.onerror=tx.onabort=()=>resolve();

@@ -19,7 +19,7 @@
   function getOptions() {
     return {
       genres: [...validGenres],
-      countries: [...validCountries],
+      countries: [...new Set(COUNTRIES)],
       decades: [...validDecades]
     };
   }

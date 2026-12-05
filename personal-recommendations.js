@@ -403,6 +403,7 @@
       return {
         active: false,
         eligible: false,
+        matchType: "none",
         score: 0,
         matched: {
           genres: false,
@@ -457,9 +458,22 @@
       ? matchedWeight / availableWeight * 100
       : 0;
 
+    const activeCategories = Object.keys(selected)
+      .filter(key => selected[key]);
+
+    const exactMatch = activeCategories.length > 0 &&
+      activeCategories.every(key => matched[key]);
+
+    const matchType = exactMatch
+      ? "exact"
+      : matchedWeight > 0
+        ? "partial"
+        : "none";
+
     return {
       active: true,
       eligible: matchedWeight > 0,
+      matchType,
       score,
       matched
     };
@@ -595,8 +609,13 @@
     preferences,
     type = "movie",
     today = new Date().toISOString().slice(0, 10),
-    profile
+    profile,
+    matchMode = "legacy"
   ) {
+    if (!["legacy", "exact", "partial"].includes(matchMode)) {
+      throw new Error("Unknown recommendation match mode");
+    }
+
     if (type !== "movie" && type !== "tv") {
       throw new Error("Unknown media type");
     }
@@ -671,9 +690,22 @@
       decades: ranges.length > 0
     };
 
+    const activeCategories = [
+      "genres", "countries", "decades"
+    ].filter(key => preferences[key]?.length > 0);
+
     const groups = [];
 
     for (const combination of combinations) {
+      if (matchMode === "exact" &&
+          combination.length !== activeCategories.length) {
+        continue;
+      }
+
+      if (matchMode === "partial" &&
+          combination.length >= activeCategories.length) {
+        continue;
+      }
       if (!combination.every(key => available[key])) {
         continue;
       }
@@ -752,15 +784,226 @@
     }
   }
 
+  const queryPagination = (() => {
+
+
+const MAX_PAGE = 500;
+
+function queryIdentity(query) {
+  const params = Object.entries(query.params)
+    .filter(([key]) => key !== "page")
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  return JSON.stringify([query.endpoint, params]);
+}
+
+function createPagination(queries) {
+  if (!Array.isArray(queries)) {
+    throw new Error("Invalid queries");
+  }
+
+  const seen = new Set();
+  const entries = [];
+
+  for (const query of queries) {
+    if (!query ||
+        typeof query.endpoint !== "string" ||
+        !query.params ||
+        typeof query.params !== "object") {
+      throw new Error("Invalid query");
+    }
+
+    const key = queryIdentity(query);
+
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    entries.push({
+      key,
+      endpoint: query.endpoint,
+      params: {...query.params, page: 1},
+      nextPage: 1,
+      totalPages: null,
+      exhausted: false,
+      error: null
+    });
+  }
+
+  return entries;
+}
+
+function pendingQueries(entries) {
+  return entries
+    .filter(entry => !entry.exhausted)
+    .map(entry => ({
+      key: entry.key,
+      endpoint: entry.endpoint,
+      params: {
+        ...entry.params,
+        page: entry.nextPage
+      }
+    }));
+}
+
+function applyPage(entries, key, page, response) {
+  const entry = entries.find(row => row.key === key);
+
+  if (!entry ||
+      entry.exhausted ||
+      entry.nextPage !== page) {
+    throw new Error("Unexpected pagination response");
+  }
+
+  if (!response ||
+      !Array.isArray(response.results) ||
+      response.page !== page ||
+      !Number.isSafeInteger(response.total_pages) ||
+      response.total_pages < 0 ||
+      (response.total_pages === 0 &&
+       (page !== 1 || response.results.length > 0))) {
+    throw new Error("Invalid pagination metadata");
+  }
+
+  const totalPages = Math.min(
+    response.total_pages,
+    MAX_PAGE
+  );
+
+  const exhausted = page >= totalPages;
+
+  return entries.map(row =>
+    row.key !== key ? row : {
+      ...row,
+      totalPages,
+      nextPage: exhausted ? page : page + 1,
+      exhausted,
+      error: null
+    }
+  );
+}
+
+function applyFailure(entries, key, page, error) {
+  const entry = entries.find(row => row.key === key);
+
+  if (!entry ||
+      entry.exhausted ||
+      entry.nextPage !== page) {
+    throw new Error("Unexpected pagination failure");
+  }
+
+  return entries.map(row =>
+    row.key !== key ? row : {
+      ...row,
+      error: String(error?.message || error)
+    }
+  );
+}
+
+function paginationStatus(entries) {
+  return {
+    hasMore: entries.some(row => !row.exhausted),
+    exhausted: entries.every(row => row.exhausted),
+    failed: entries.filter(row => row.error !== null).length
+  };
+}
+
+
+    return Object.freeze({
+      queryIdentity,
+      createPagination,
+      pendingQueries,
+      applyPage,
+      applyFailure,
+      paginationStatus
+    });
+  })();
+
   async function fetchCandidates(
     preferences,
     type = "movie",
     options = {}
   ) {
-    const queries = buildQueries(
+    const baseQueries = buildQueries(
       preferences, type,
-      options.today, options.profile
+      options.today, options.profile,
+      options.matchMode ?? "legacy"
     );
+
+    const paginated = options.pagination === true;
+    let pageState = null;
+    let queries = baseQueries;
+
+    if (paginated) {
+      const initial = queryPagination.createPagination(
+        baseQueries
+      );
+
+      const supplied = options.pageState;
+
+      if (supplied !== undefined && supplied !== null) {
+        if (!Array.isArray(supplied) ||
+            supplied.length !== initial.length) {
+          throw new Error("Invalid pagination state");
+        }
+
+        pageState = initial.map((expected, index) => {
+          const row = supplied[index];
+
+          if (!row ||
+              row.key !== expected.key ||
+              !Number.isSafeInteger(row.nextPage) ||
+              row.nextPage < 1 ||
+              row.nextPage > 500 ||
+              typeof row.exhausted !== "boolean" ||
+              !(row.error === null ||
+                typeof row.error === "string") ||
+              !(row.totalPages === null ||
+                (Number.isSafeInteger(row.totalPages) &&
+                 row.totalPages >= 0 &&
+                 row.totalPages <= 500))) {
+            throw new Error("Invalid pagination entry");
+          }
+
+          if (row.totalPages === null &&
+              (row.nextPage !== 1 || row.exhausted)) {
+            throw new Error("Invalid initial pagination state");
+          }
+
+          if (row.totalPages !== null &&
+              ((!row.exhausted &&
+                row.nextPage > row.totalPages) ||
+               (row.exhausted &&
+                row.nextPage < row.totalPages))) {
+            throw new Error("Inconsistent pagination state");
+          }
+
+          if (row.exhausted && row.error !== null) {
+            throw new Error("Exhausted query has error");
+          }
+
+          return {
+            ...expected,
+            nextPage: row.nextPage,
+            totalPages: row.totalPages,
+            exhausted: row.exhausted,
+            error: row.error
+          };
+        });
+      } else {
+        pageState = initial;
+      }
+
+      queries = queryPagination.pendingQueries(pageState);
+    }
+
+    function paginationResult() {
+      return paginated ? {
+        pagination: {
+          state: pageState,
+          ...queryPagination.paginationStatus(pageState)
+        }
+      } : {};
+    }
 
     if (!queries.length) {
       return {
@@ -770,7 +1013,8 @@
         succeeded: 0,
         received: 0,
         duplicates: 0,
-        rejected: 0
+        rejected: 0,
+        ...paginationResult()
       };
     }
 
@@ -802,12 +1046,31 @@
             throw new Error("Invalid TMDB results");
           }
 
+          if (paginated) {
+            pageState = queryPagination.applyPage(
+              pageState,
+              query.key,
+              query.params.page,
+              result
+            );
+          }
+
           responses[index] = {
             items: result.results
           };
 
         } catch (error) {
           ensureNotAborted(options.signal);
+
+          if (paginated) {
+            pageState = queryPagination.applyFailure(
+              pageState,
+              query.key,
+              query.params.page,
+              error
+            );
+          }
+
           responses[index] = {
             error: String(
               error?.message || error
@@ -940,7 +1203,8 @@
       succeeded,
       received,
       duplicates,
-      rejected
+      rejected,
+      ...paginationResult()
     };
   }
 
@@ -968,6 +1232,15 @@
       remaining: 0,
       errors: []
     };
+
+    const trackPending =
+      options.trackPending === true;
+
+    const pendingIndexes = new Set();
+
+    if (trackPending) {
+      result.pendingItems = [];
+    }
 
     const model = options.model || DEFAULT_MODEL;
 
@@ -1013,6 +1286,10 @@
         model,
         adaptive
       );
+
+      if (trackPending) {
+        pendingIndexes.add(index);
+      }
 
       candidates.push({
         index,
@@ -1078,7 +1355,24 @@
     result.remaining =
       candidates.length - selected.length;
 
-    if (!selected.length) return result;
+    function finalizePending() {
+      if (!trackPending) return;
+
+      result.pendingItems = result.items
+        .filter((item, index) =>
+          pendingIndexes.has(index)
+        )
+        .map(item => ({...item}));
+
+      result.items = result.items.filter(
+        (item, index) => !pendingIndexes.has(index)
+      );
+    }
+
+    if (!selected.length) {
+      finalizePending();
+      return result;
+    }
 
     if (typeof options.loadCountries !== "function") {
       throw new Error("Missing country loader");
@@ -1118,6 +1412,10 @@
             _homeProductionCountries: normalized
           };
 
+          if (trackPending) {
+            pendingIndexes.delete(candidate.index);
+          }
+
           result.succeeded++;
 
         } catch (error) {
@@ -1147,6 +1445,8 @@
     );
 
     ensureNotAborted(options.signal);
+
+    finalizePending();
 
     return result;
   }
@@ -1339,7 +1639,52 @@
       throw new Error("Missing watched checker");
     }
 
+    const matchMode = options.matchMode ?? "legacy";
+
+    if (!["legacy", "exact", "partial"].includes(matchMode)) {
+      throw new Error("Unknown recommendation match mode");
+    }
+
     const snapshot = profile.effective;
+
+    const trackPending =
+      options.trackPending === true;
+
+    const pendingItems = options.pendingItems ?? [];
+
+    if (trackPending) {
+      if (options.pagination !== true ||
+          matchMode === "legacy" ||
+          !Array.isArray(pendingItems)) {
+        throw new Error("Invalid pending queue options");
+      }
+
+      if (pendingItems.length &&
+          (!Array.isArray(options.pageState) ||
+           type !== "movie" ||
+           !snapshot.countries?.length)) {
+        throw new Error("Invalid pending queue context");
+      }
+
+      const seenPending = new Set();
+
+      for (const item of pendingItems) {
+        const id = Number(item?.id);
+
+        if (!item ||
+            !Number.isSafeInteger(id) ||
+            id <= 0 ||
+            seenPending.has(id)) {
+          throw new Error("Invalid pending candidate");
+        }
+
+        seenPending.add(id);
+      }
+
+      result.pendingItems = pendingItems.map(
+        item => ({...item})
+      );
+    }
 
     const loaded = await fetchCandidates(
       snapshot,
@@ -1347,6 +1692,9 @@
       {
         today,
         profile,
+        matchMode,
+        pagination: options.pagination,
+        pageState: options.pageState,
         language: options.language,
         signal: options.signal,
         request: options.request,
@@ -1364,14 +1712,62 @@
 
     result.stats.loading = loadingStats;
 
+    if (options.pagination === true) {
+      result.pagination = loaded.pagination;
+    }
+
     if (loaded.requested > 0 &&
-        loaded.succeeded === 0) {
+        loaded.succeeded === 0 &&
+        (!trackPending || !pendingItems.length)) {
       result.status = "unavailable";
       return result;
     }
 
+    let combinedItems = loadedItems;
+
+    if (trackPending) {
+      const combined = new Map();
+
+      for (const item of [...pendingItems, ...loadedItems]) {
+        const id = Number(item?.id);
+        const previous = combined.get(id);
+
+        if (!previous) {
+          combined.set(id, item);
+        } else {
+          const preferred =
+            normalizeCountries(item).length
+              ? item : previous;
+
+          const previousSource =
+            previous._kgRecommendationSource || {};
+
+          const incomingSource =
+            item._kgRecommendationSource || {};
+
+          const mergedSource = {};
+
+          for (const key of new Set([
+            ...Object.keys(previousSource),
+            ...Object.keys(incomingSource)
+          ])) {
+            mergedSource[key] =
+              previousSource[key] === true ||
+              incomingSource[key] === true;
+          }
+
+          combined.set(id, {
+            ...preferred,
+            _kgRecommendationSource: mergedSource
+          });
+        }
+      }
+
+      combinedItems = [...combined.values()];
+    }
+
     const filtered = filterCandidates(
-      loadedItems,
+      combinedItems,
       type,
       {
         today,
@@ -1396,12 +1792,14 @@
         model,
         profile,
         signal: options.signal,
-        loadCountries: options.loadCountries
+        loadCountries: options.loadCountries,
+        trackPending
       }
     );
 
     const {
       items: enrichedItems,
+      pendingItems: deferredItems,
       ...countryStats
     } = enriched;
 
@@ -1409,7 +1807,11 @@
 
     result.stats.countries = countryStats;
 
-    const ranked = rank(
+    if (trackPending) {
+      result.pendingItems = deferredItems;
+    }
+
+    const allRanked = rank(
       enrichedItems,
       snapshot,
       type,
@@ -1417,8 +1819,23 @@
       profile
     );
 
+    const ranked = matchMode === "legacy"
+      ? allRanked
+      : allRanked.filter(
+          row => row.evaluation.personal.matchType === matchMode
+        );
+
+    if (matchMode === "partial") {
+      ranked.sort((a, b) =>
+        b.evaluation.personal.score -
+          a.evaluation.personal.score ||
+        b.evaluation.score - a.evaluation.score
+      );
+    }
+
     const diversityEnabled =
-      options.diversity !== false;
+      options.diversity !== false &&
+      matchMode !== "partial";
 
     const diversified = diversityEnabled
       ? diversify(

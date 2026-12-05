@@ -9,6 +9,16 @@
     "test:all": "node scripts/run-all-tests.cjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@stryker-mutator/core": "9.6.1"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.1"
+    },
+    "typed-rest-client": {
+      "qs": "6.17.1"
+    }
   }
 }

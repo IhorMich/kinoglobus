@@ -445,13 +445,17 @@
   const entryId=entry=>String(entry.film._diaryKey||entry.film.id);
   function makeEntry(film, suppliedNote) {
     const note = suppliedNote || notes[String(film.id)] || {};
-    const date = readDate(note.date || film.watchedAt);
+    const dateUnknown = note.dateUnknown ?? film.watchDateUnknown;
+    const date = dateUnknown ? null : readDate(note.date || film.watchDate || film.watchedAt);
     const code = film.countries?.[0] || film.cc || "";
     return {film,note,date,key:date ? dayKey(date) : "",code:/^[A-Z]{2}$/.test(code) ? code : ""};
   }
 
   function refreshEntries() {
-    entries = watched.filter(film => Number.isSafeInteger(Number(film?.id)) && Number(film.id) > 0).map(makeEntry).sort((a,b) => b.key.localeCompare(a.key));
+    entries = watched
+      .filter(film => Number.isSafeInteger(Number(film?.id)) && Number(film.id) > 0)
+      .map(film => makeEntry(film))
+      .sort((a,b) => b.key.localeCompare(a.key));
   }
 
   const filmName = film => film.title || film.original || uiText("Фильм №{id}",{id:film.id});
@@ -716,7 +720,14 @@
     const film=entry.film,id=String(film.id);
     if(entry.review){const log=film._episodeLog;return window.KGReviews.open(log?.series||film,{log});}
     if(film._episodeLog){const log=film._episodeLog;window.KGSeriesDetail.openEpisodeNote(log.series,log.episode,log.season);return;}
-    const draft=(store.get(draftKey,{})||{})[id],initial={date:entry.key||dayKey(new Date()),...(draft||entry.note)};
+    const draft=(store.get(draftKey,{})||{})[id];
+    const initial={
+      date:film.watchDate || entry.key || dayKey(new Date()),
+      dateUnknown:!!film.watchDateUnknown,
+      time:film.watchTime,
+      timeKnown:!!film.watchTimeKnown,
+      ...(draft||entry.note)
+    };
     return window.KGViewingNote.open({watchAction:!!options.watchAction,onClose:options.onClose,kind:window.KGSeries?.isSeriesId(film.id)?'series':'film',title:filmName(film),subtitle:[film.original,film.year].filter(Boolean).join(' · '),poster:film.poster,runtime:film.runtime,release:film.release_date||film.release||'',initial,legacy:true,
       choices:films.map(e=>({id:entryId(e),title:filmName(e.film)})),selected:id,onSelect:value=>openNote(value,films),
       onSave:async value=>{
@@ -889,7 +900,10 @@
     const id = Number(film?.id);
     if (noteDialog.open || !Number.isSafeInteger(id) || id <= 0) return;
     notes = store.get(notesKey,{}) || {};
-    const record = filmRecord(film._cc, film);
+    const {watchedAt, watchDate, watchDateUnknown, watchTime, watchTimeKnown} = film;
+    const record = {
+      ...filmRecord(film._cc, film), watchedAt, watchDate, watchDateUnknown, watchTime, watchTimeKnown
+    };
     record.poster = film.localizedPoster?.path || record.poster;
     record.release_date=film.release_date||film.release||"";record.runtime=film.runtime;
     return openNote(String(id), [makeEntry(record)],options);

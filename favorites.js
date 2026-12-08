@@ -52,7 +52,7 @@
     return `<span class="kg-favorites-art">
       ${image ? `<img src="${image}" alt="" loading="lazy" decoding="async" data-saved-art="${esc(fallbacks.join(" "))}">` : ""}${icon()}
       <span class="kg-favorites-meta"><small>${labelText(tv?"Сериал":"Фильм")}</small>${year||length?`<small>${esc([year,length].filter(Boolean).join(" · "))}</small>`:""}</span>
-      ${rating(f)>0 ? `<small class="kg-favorites-score"><span aria-hidden="true">★</span> ${rating(f).toFixed(1)}</small>` : ""}
+      ${rating(f)>0 ? `<small class="kg-favorites-score"><span aria-hidden="true">★</span> ${interfaceRatingFormat.format(rating(f))}</small>` : ""}
       <span class="kg-favorites-caption"><strong>${esc(title)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:""}</span>
     </span>`;
   }
@@ -312,6 +312,24 @@
     render();dialog.querySelector("main").scrollTop=0;hydrate();
   }
   document.addEventListener('kg:person-action-change',render);
-  document.addEventListener('click',event=>{const target=event.target.closest('[data-kg-favorite]');if(!target)return;event.preventDefault();event.stopPropagation();try{toggle(JSON.parse(decodeURIComponent(target.dataset.kgFavoriteFilm)));}catch{const host=target.closest('.kg-film-detail')||dialog;if(host){let status=host.querySelector('[data-favorite-status]');if(!status){status=document.createElement('p');status.dataset.favoriteStatus='';status.setAttribute('role','status');host.append(status);}status.textContent=uiText('Не удалось изменить список любимых.');}}},true);
+  document.addEventListener('click', event => {
+    const target = event.target.closest('[data-kg-favorite]');
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const host = target.closest('.kg-film-detail') || dialog;
+    const previousError = host?.querySelector(':scope > [data-favorite-status]');
+    try {
+      toggle(JSON.parse(decodeURIComponent(target.dataset.kgFavoriteFilm)));
+      previousError?.remove();
+    } catch {
+      if (!host) return;
+      const message = previousError || document.createElement('p');
+      message.dataset.favoriteStatus = '';
+      message.setAttribute('role', 'status');
+      message.textContent = uiText('Не удалось изменить список любимых.');
+      if (!previousError) host.append(message);
+    }
+  }, true);
   window.KGFavorites={button,icon,has,toggle,list,snapshot,open,cardArt,recoverCardArt};
 })();

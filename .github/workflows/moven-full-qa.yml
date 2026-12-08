@@ -1,0 +1,36 @@
+name: MOVEN Full QA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moven-full-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regression:
+    name: Unified regression on macOS
+    runs-on: macos-latest
+    timeout-minutes: 150
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '23.9.0'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browsers
+        run: npx playwright install chromium webkit
+
+      - name: Full unified regression
+        run: npm run test:all

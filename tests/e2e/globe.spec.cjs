@@ -464,6 +464,16 @@ test("GLOBE-01 rendering, gestures and lifecycle", async ({ page }) => {
                 prevented = dispatch("touchmove", [
                     touch(1, x + 40, y)
                 ]);
+            } else if (kind === "vertical") {
+                dispatch("touchstart", [touch(1, x, y - 40)]);
+                prevented = dispatch("touchmove", [touch(1, x, y + 40)]);
+            } else if (kind === "after-cancel") {
+                dispatch("touchstart", [touch(1, x - 40, y)]);
+                dispatch("touchcancel", []);
+                prevented = dispatch("touchmove", [touch(1, x + 40, y)]);
+            } else if (kind === "tilt") {
+                dispatch("touchstart", [touch(1, x - 30, y - 25), touch(2, x + 30, y - 25)]);
+                prevented = dispatch("touchmove", [touch(1, x - 30, y + 25), touch(2, x + 30, y + 25)]);
             } else {
                 dispatch("touchstart", [
                     touch(1, x - 30, y),
@@ -482,6 +492,11 @@ test("GLOBE-01 rendering, gestures and lifecycle", async ({ page }) => {
         }, kind);
     }
 
+    await expect(page.locator("#earth-webgl-canvas")).toHaveCSS("touch-action", "pan-y");
+    expect(await gesture("vertical")).toBe(false);
+    expect(await gesture("after-cancel")).toBe(false);
+    pass("Vertical gestures remain available to the page and cancelled gestures are cleared");
+
     const beforeDrag = await snapshot();
 
     expect(await gesture("horizontal")).toBe(true);
@@ -498,6 +513,13 @@ test("GLOBE-01 rendering, gestures and lifecycle", async ({ page }) => {
     }).toBeGreaterThan(0.15);
 
     pass("Horizontal touch rotates Earth");
+
+    const beforeTilt = await snapshot();
+    expect(await gesture("tilt")).toBe(true);
+    await expect.poll(async () => {
+        return angleDifference((await snapshot()).rotationX, beforeTilt.rotationX);
+    }, {timeout: 10000}).toBeGreaterThan(0.1);
+    pass("Two-finger vertical drag tilts Earth");
 
     const beforePinch = await snapshot();
 
@@ -746,7 +768,7 @@ test("GLOBE-01 rendering, gestures and lifecycle", async ({ page }) => {
 
     pass("No graphics errors or context loss");
 
-    expect(checks).toBe(14);
+    expect(checks).toBe(16);
 
     console.log("GLOBE_CHECKS:", checks);
     console.log("PAGE_ERRORS_COUNT:", errors.length);

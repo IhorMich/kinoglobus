@@ -6,6 +6,8 @@
   const FORMAT = "moven-backup";
   const VERSION = 1;
 
+  class BackupValidationError extends Error {}
+
   const dataKeys = [
     "kgFavorites.v1",
     "kgBookmarks",
@@ -260,7 +262,7 @@
 
   function validateObjectSafety(value, depth = 0) {
     if (depth > 50) {
-      throw new Error("Слишком глубокая структура данных");
+      throw new BackupValidationError(uiText("Слишком глубокая структура данных"));
     }
 
     if (value === null || typeof value !== "object") {
@@ -269,7 +271,7 @@
 
     for (const [key, item] of Object.entries(value)) {
       if (["__proto__", "constructor", "prototype"].includes(key)) {
-        throw new Error("Недопустимое свойство объекта: " + key);
+        throw new BackupValidationError(uiText("Недопустимое свойство объекта: {key}", {key}));
       }
 
       validateObjectSafety(item, depth + 1);
@@ -278,7 +280,7 @@
 
   function validateNestedData(key, value) {
     const fail = () => {
-      throw new Error("Повреждённая структура записей: " + key);
+      throw new BackupValidationError(uiText("Повреждённая структура записей: {key}", {key}));
     };
 
     const validId = id =>
@@ -395,16 +397,16 @@
       const personal = window.KGPersonalPreferences;
 
       if (typeof personal?.validate !== "function") {
-        throw new Error(
-          "Модуль персональных предпочтений недоступен"
+        throw new BackupValidationError(
+          uiText("Модуль персональных предпочтений недоступен")
         );
       }
 
       try {
         personal.validate(value);
       } catch (error) {
-        throw new Error(
-          "Некорректные персональные предпочтения",
+        throw new BackupValidationError(
+          uiText("Некорректные персональные предпочтения"),
           {cause: error}
         );
       }
@@ -412,23 +414,23 @@
 
     if (key === "soundVolume" &&
         (!Number.isFinite(value) || value < 0 || value > 100)) {
-      throw new Error("Некорректная громкость звука");
+      throw new BackupValidationError(uiText("Некорректная громкость звука"));
     }
 
     if (Object.hasOwn(settingOptions, key) &&
         !settingOptions[key].includes(value)) {
-      throw new Error("Недопустимое значение настройки: " + key);
+      throw new BackupValidationError(uiText("Недопустимое значение настройки: {key}", {key}));
     }
 
     if (key === "kgSeriesRegion" &&
         !/^[A-Z]{2}$/.test(value)) {
-      throw new Error("Некорректный регион сериалов");
+      throw new BackupValidationError(uiText("Некорректный регион сериалов"));
     }
 
     if (key === "kgWatchRegion" &&
         value !== "auto" &&
         !/^[A-Z]{2}$/.test(value)) {
-      throw new Error("Некорректный регион просмотра");
+      throw new BackupValidationError(uiText("Некорректный регион просмотра"));
     }
   }
 
@@ -457,7 +459,7 @@
     try {
       value = JSON.parse(raw);
     } catch {
-      throw new Error("Повреждённые данные: " + key);
+      throw new BackupValidationError(uiText("Повреждённые данные: {key}", {key}));
     }
 
     const actual = Array.isArray(value)
@@ -467,7 +469,7 @@
         : typeof value;
 
     if (actual !== expected) {
-      throw new Error("Неверный тип данных: " + key);
+      throw new BackupValidationError(uiText("Неверный тип данных: {key}", {key}));
     }
 
     validateSetting(key, value);
@@ -477,33 +479,33 @@
 
   function validate(backup) {
     if (!isObject(backup)) {
-      throw new Error("Некорректная структура файла");
+      throw new BackupValidationError(uiText("Некорректная структура файла"));
     }
 
     if (backup.format !== FORMAT) {
-      throw new Error("Это не резервная копия Moven");
+      throw new BackupValidationError(uiText("Это не резервная копия Moven"));
     }
 
     if (backup.version !== VERSION) {
-      throw new Error("Неподдерживаемая версия резервной копии");
+      throw new BackupValidationError(uiText("Неподдерживаемая версия резервной копии"));
     }
 
     if (typeof backup.createdAt !== "string" ||
         !Number.isFinite(Date.parse(backup.createdAt))) {
-      throw new Error("Некорректная дата создания копии");
+      throw new BackupValidationError(uiText("Некорректная дата создания копии"));
     }
 
     if (!isObject(backup.localData)) {
-      throw new Error("Некорректное хранилище данных");
+      throw new BackupValidationError(uiText("Некорректное хранилище данных"));
     }
 
     for (const [key, value] of Object.entries(backup.localData)) {
       if (!isAllowedKey(key)) {
-        throw new Error("Недопустимый ключ: " + key);
+        throw new BackupValidationError(uiText("Недопустимый ключ: {key}", {key}));
       }
 
       if (typeof value !== "string") {
-        throw new Error("Некорректное значение: " + key);
+        throw new BackupValidationError(uiText("Некорректное значение: {key}", {key}));
       }
 
       validateStorageValue(key, value);
@@ -511,35 +513,35 @@
 
     if (backup.profile !== null) {
       if (!isObject(backup.profile)) {
-        throw new Error("Некорректный профиль");
+        throw new BackupValidationError(uiText("Некорректный профиль"));
       }
 
       for (const [field, value] of Object.entries(backup.profile)) {
         if (profileFields.includes(field)) {
           if (typeof value !== "string") {
-            throw new Error("Некорректное поле профиля: " + field);
+            throw new BackupValidationError(uiText("Некорректное поле профиля: {field}", {field}));
           }
 
           if (["avatar", "banner"].includes(field) &&
               value !== "" &&
               !/^data:image\/(?:jpeg|png|webp|avif|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value)) {
-            throw new Error("Некорректное изображение: " + field);
+            throw new BackupValidationError(uiText("Некорректное изображение: {field}", {field}));
           }
 
         } else if (field === "privatePage") {
           if (typeof value !== "boolean") {
-            throw new Error("Некорректная настройка приватности");
+            throw new BackupValidationError(uiText("Некорректная настройка приватности"));
           }
 
         } else if (field === "joinedAt") {
           if (typeof value !== "number" ||
               !Number.isFinite(value) ||
               value <= 0) {
-            throw new Error("Некорректная дата регистрации");
+            throw new BackupValidationError(uiText("Некорректная дата регистрации"));
           }
 
         } else {
-          throw new Error("Недопустимое поле профиля: " + field);
+          throw new BackupValidationError(uiText("Недопустимое поле профиля: {field}", {field}));
         }
       }
     }
@@ -559,15 +561,15 @@
 
   async function readFile(file) {
     if (!(file instanceof Blob)) {
-      throw new Error("Файл не выбран");
+      throw new BackupValidationError(uiText("Файл не выбран"));
     }
 
     if (file.size === 0) {
-      throw new Error("Файл пуст");
+      throw new BackupValidationError(uiText("Файл пуст"));
     }
 
     if (file.size > MAX_BACKUP_BYTES) {
-      throw new Error("Размер файла превышает 50 МБ");
+      throw new BackupValidationError(uiText("Размер файла превышает 50 МБ"));
     }
 
     let backup;
@@ -575,7 +577,7 @@
     try {
       backup = JSON.parse(await file.text());
     } catch {
-      throw new Error("Не удалось прочитать JSON-файл");
+      throw new BackupValidationError(uiText("Не удалось прочитать JSON-файл"));
     }
 
     const summary = validate(backup);
@@ -877,11 +879,19 @@
     }
   }
 
+  function importErrorMessage(error) {
+    if (error instanceof BackupValidationError) {
+      return uiText("Не удалось прочитать резервную копию.") + " " + error.message;
+    }
+    return uiText("Не удалось проверить резервную копию. Попробуйте ещё раз.");
+  }
+
   window.KGBackupStorage = Object.freeze({
     create,
     download,
     validate,
     readFile,
+    importErrorMessage,
     previewRestore,
     restoreLocalData,
     prepareRestoredProfile,

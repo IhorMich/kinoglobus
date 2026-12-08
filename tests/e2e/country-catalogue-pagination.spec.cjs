@@ -28,7 +28,7 @@ test('FT-01.13 Complete country catalogue beyond 500 pages', async ({page,contex
   await root.locator('[data-catalog-country="IT"] [data-open-country="IT"]').click();
   await expect(root).toHaveAttribute('data-code','IT');pass('Correct country passport');
   await root.locator('[data-passport-section="rating"]').click();
-  await expect(detail.locator('.kgc-stat-number')).toHaveText('7.0',{timeout:180000});
+  await expect(detail.locator('.kgc-stat-number')).toHaveText('7,0',{timeout:180000});
   expect(requests.some(r=>r.low===10&&r.high===Infinity&&r.n===1)).toBe(true);pass('Broad catalogue requested');
   expect(new Set(requests.filter(r=>Number.isFinite(r.high)).map(r=>r.key)).size).toBeGreaterThanOrEqual(2);pass('Catalogue partitioned');
   expect(Math.max(...requests.map(r=>r.n))).toBeLessThanOrEqual(500);expect(Math.min(...requests.map(r=>r.n))).toBeGreaterThanOrEqual(1);pass('All API pages within limit');

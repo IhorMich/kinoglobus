@@ -228,11 +228,11 @@ test("FT-04.01 Movie catalog numeric sorting",async({
 
   await expect(
     card("kr").locator('[data-k="r"]')
-  ).toHaveText("★ 9.8");
+  ).toHaveText("★ 9,8");
 
   await expect(
     card("jp").locator('[data-k="r"]')
-  ).toHaveText("★ 8.9");
+  ).toHaveText("★ 8,9");
 
   pass("Controlled rating metadata rendered");
 

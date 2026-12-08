@@ -12,7 +12,8 @@ const { API_KEY } =
 test("NAV-01 application section navigation",
     async ({ page, context }) => {
 
-    test.setTimeout(180000);
+    const longSession=process.env.MOVEN_LONG_SESSION==="1";
+    test.setTimeout(longSession?900000:180000);
 
     const errors = [];
 
@@ -221,6 +222,265 @@ test("NAV-01 application section navigation",
         media: "movie"
     });
 
+
+    const cycles=longSession?10:1;
+    const snapshots=[];
+
+    const requests={
+        started:0,finished:0,failed:0,http404:0
+    };
+
+    const inflight=new Map();
+
+    function settle(req,failed){
+        if(!inflight.delete(req))return;
+        requests[failed?"failed":"finished"]++;
+    }
+
+    page.on("request",req=>{
+        if(req.url().startsWith(
+            "https://api.themoviedb.org/"
+        )){
+            requests.started++;
+            inflight.set(req,{
+                path:new URL(req.url()).pathname,
+                started:Date.now(),
+                status:null
+            });
+        }
+    });
+
+    page.on("requestfinished",req=>settle(req,false));
+    page.on("requestfailed",req=>settle(req,true));
+
+    context.on("requestfinished",req=>settle(req,false));
+    context.on("requestfailed",req=>settle(req,true));
+
+    page.on("response",response=>{
+        const req=response.request();
+        const entry=inflight.get(req);
+        if(!entry)return;
+
+        entry.status=response.status();
+
+        if(entry.status===404)requests.http404++;
+
+        response.finished().then(error=>{
+            settle(req,Boolean(error));
+        }).catch(()=>{
+            settle(req,true);
+        });
+    });
+
+    const documentId=await page.evaluate(()=>{
+        window.__movenLongSessionDocument=crypto.randomUUID();
+        return window.__movenLongSessionDocument;
+    });
+
+
+    let cdp=null;
+    const cdpPending=new Map();
+    const cdpTerminal=new Map();
+    const cdpFailures=[];
+    const cdpRequests={
+        started:0,finished:0,failed:0,http404:0
+    };
+
+    function completeCDP(event,failed){
+        const item=cdpPending.get(event.requestId);
+        if(!item)return;
+
+        cdpPending.delete(event.requestId);
+        cdpRequests[failed?"failed":"finished"]++;
+
+        const key=item.path+":"+item.status;
+        cdpTerminal.set(key,(cdpTerminal.get(key)||0)+1);
+
+        if(failed){
+            cdpFailures.push({
+                ...item,error:event.errorText
+            });
+        }
+    }
+
+
+    if(longSession &&
+       test.info().project.use.browserName==="chromium"){
+        cdp=await context.newCDPSession(page);
+
+        await cdp.send("HeapProfiler.enable");
+
+        cdp.on("Network.requestWillBeSent",event=>{
+            const url=new URL(event.request.url);
+            if(url.hostname!=="api.themoviedb.org")return;
+
+            if(cdpPending.has(event.requestId)){
+                completeCDP(event,false);
+            }
+
+            cdpRequests.started++;
+            cdpPending.set(event.requestId,{
+                path:url.pathname,
+                status:null,
+                started:Date.now()
+            });
+        });
+
+        cdp.on("Network.responseReceived",event=>{
+            const item=cdpPending.get(event.requestId);
+            if(!item)return;
+
+            item.status=event.response.status;
+            if(item.status===404)cdpRequests.http404++;
+        });
+
+        cdp.on("Network.loadingFinished",
+            event=>completeCDP(event,false));
+
+        cdp.on("Network.loadingFailed",
+            event=>completeCDP(event,true));
+
+        await cdp.send("Network.enable");
+
+    }
+
+    if(longSession &&
+       test.info().project.name==="mobile-samsung"){
+        expect(cdp,"Chromium CDP required").not.toBeNull();
+    }
+
+    console.log("FT1105_CDP:",Boolean(cdp));
+
+    async function sessionSnapshot(cycle){
+
+        if(cdp){
+            try{
+                await expect.poll(
+                    ()=>cdpPending.size,
+                    {timeout:30000}
+                ).toBe(0);
+
+                await page.waitForTimeout(500);
+
+                await expect.poll(
+                    ()=>cdpPending.size,
+                    {timeout:30000}
+                ).toBe(0);
+            }catch(error){
+                console.log("FT1105_CDP_PENDING:",
+                    JSON.stringify([...cdpPending.values()]));
+                throw error;
+            }
+
+            expect(cdpRequests.started).toBeGreaterThan(0);
+
+            expect(cdpRequests.started).toBe(
+                cdpRequests.finished+cdpRequests.failed
+            );
+
+
+            expect(inflight.size,
+                "Unfinished Playwright requests"
+            ).toBe(0);
+
+            const pendingCounts=new Map();
+
+            for(const item of inflight.values()){
+                expect(item.status,
+                    "Unexplained Playwright pending request"
+                ).toBe(404);
+
+                const key=item.path+":"+item.status;
+                pendingCounts.set(
+                    key,(pendingCounts.get(key)||0)+1
+                );
+            }
+
+            for(const [key,count] of pendingCounts){
+                expect(cdpTerminal.get(key)||0,
+                    "CDP terminal evidence: "+key
+                ).toBeGreaterThanOrEqual(count);
+            }
+
+            console.log("FT1105_NETWORK:",JSON.stringify({
+                cdp:cdpRequests,
+                playwright:requests,
+                playwrightPending:inflight.size,
+                cdpPending:cdpPending.size,
+                cdpFailures
+            }));
+        }else{
+        try{
+            await expect.poll(
+                ()=>inflight.size,
+                {timeout:30000}
+            ).toBe(0);
+
+            await page.waitForTimeout(500);
+
+            await expect.poll(
+                ()=>inflight.size,
+                {timeout:30000}
+            ).toBe(0);
+        }catch(error){
+            console.log("FT1105_PENDING:",JSON.stringify(
+                [...inflight.values()].map(item=>({
+                    path:item.path,
+                    status:item.status,
+                    ageMs:Date.now()-item.started
+                }))
+            ));
+            console.log("FT1105_REQUESTS:",
+                JSON.stringify(requests));
+            throw error;
+        }
+
+        expect(requests.started).toBe(
+            requests.finished+requests.failed
+        );
+
+
+        }
+
+        const sample=await page.evaluate(()=>({
+            documentId:window.__movenLongSessionDocument,
+            elements:document.querySelectorAll("*").length,
+            dialogs:document.querySelectorAll("dialog[open]").length
+        }));
+
+        expect(sample.documentId).toBe(documentId);
+        expect(sample.dialogs).toBe(0);
+
+        if(cdp){
+            await cdp.send("HeapProfiler.collectGarbage");
+
+            const heap=await cdp.send("Runtime.getHeapUsage");
+            const dom=await cdp.send("Memory.getDOMCounters");
+
+            sample.heap=heap.usedSize;
+            sample.nodes=dom.nodes;
+            sample.listeners=dom.jsEventListeners;
+            sample.documents=dom.documents;
+        }
+
+        sample.cycle=cycle;
+
+        sample.requests=cdp
+            ? {...cdpRequests}
+            : {...requests};
+
+        if(cdp){
+            sample.playwrightPending=inflight.size;
+            sample.networkSource="CDP";
+        }
+
+        snapshots.push(sample);
+
+        console.log("FT1105_SAMPLE:",JSON.stringify(sample));
+    }
+
+    for(let cycle=1;cycle<=cycles;cycle++){
+
     // Movie collections navigation.
     const movieCollections = {
         panel: "collections",
@@ -383,7 +643,57 @@ test("NAV-01 application section navigation",
         );
     }
 
-    expect(transitions).toBe(16);
+
+        if(longSession){
+            await sessionSnapshot(cycle);
+            expect(errors).toEqual([]);
+
+            console.log("PASS SESSION CYCLE:",cycle);
+        }
+    }
+
+    expect(transitions).toBe(16*cycles);
+
+    if(longSession){
+        expect(snapshots).toHaveLength(10);
+
+        // First two cycles warm application caches.
+        const base=snapshots[1];
+        const last=snapshots.at(-1);
+
+        const growth={};
+
+        for(const [name,absolute,relative] of [
+            ["elements",500,0.20],
+            ["heap",5*1024*1024,0.20],
+            ["nodes",500,0.20],
+            ["listeners",50,0.20]
+        ]){
+            if(base[name]===undefined)continue;
+
+            const delta=last[name]-base[name];
+            growth[name]={
+                before:base[name],
+                after:last[name],
+                delta,
+                limit:Math.max(absolute,base[name]*relative)
+            };
+        }
+
+        console.log("FT1105_GROWTH:",JSON.stringify(growth));
+
+        for(const [name,item] of Object.entries(growth)){
+            expect(item.delta,
+                "Resource growth: "+name
+            ).toBeLessThanOrEqual(item.limit);
+        }
+
+        console.log("PASS Same document");
+        console.log("PASS No open dialogs after cycles");
+        console.log("PASS Resource growth within diagnostic limits");
+        console.log("FT1105_SESSION_PASS");
+    }
+
 
     expect(
         await page.evaluate(() =>

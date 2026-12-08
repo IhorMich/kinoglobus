@@ -4,9 +4,21 @@ const movieCatalog = (() => {
   const explicitTitle = /\b(?:porn(?:o|ography|ographic)?|hardcore sex|xxx|sex tape compilation)\b|порно(?:фильм|графия|ролик)?/iu;
   const explicitKeyword = /^(?:porn(?:o|ography|ographic film)?|adult film|adult video|hardcore sex|explicit sex|sexploitation|hentai|softcore porn(?:ography)?)$/iu;
 
+  function readKeywords(item) {
+    const metadata = item.keywords;
+    if (metadata === undefined) return [];
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+
+    const groups = [metadata.keywords, metadata.results].filter(group => group !== undefined);
+    if (groups.some(group => !Array.isArray(group) ||
+      group.some(keyword => typeof keyword?.name !== "string"))) return null;
+
+    return groups.flat();
+  }
+
   function hasExplicitMetadata(item) {
-    const keywords = item.keywords?.keywords || item.keywords?.results || [];
-    return [item.title, item.original_title, item.original, item.name, item.original_name]
+    const keywords = readKeywords(item);
+    return keywords === null || [item.title, item.original_title, item.original, item.name, item.original_name]
       .some(title => explicitTitle.test(String(title || '').normalize('NFKC'))) ||
       keywords.some(keyword => explicitKeyword.test(String(keyword.name || '').trim()));
   }
@@ -21,7 +33,7 @@ const movieCatalog = (() => {
 
   function allowsTrailer(video) {
     const name = String(video.name || '').normalize('NFKC');
-    return !explicitTitle.test(name) && !/\b(?:red[ -]band|uncensored|age[ -]restricted)\b|без цензуры/iu.test(name);
+    return !explicitTitle.test(name) && !/\b(?:red[ -]band|uncensored|age[ -]restricted|adults?[ -]only)\b|\b18\s*\+|без цензуры/iu.test(name);
   }
 
   function savedFilm(record) {
@@ -37,6 +49,9 @@ const movieCatalog = (() => {
     if (!data || typeof data !== 'object') return data;
     const movie = /^(?:movie|tv)\/\d+$/.test(endpoint);
     const person = /^person\/\d+$/.test(endpoint);
+    if ((movie || person) && readKeywords(data) === null) {
+      throw new TypeError("Invalid catalog keyword metadata");
+    }
     if ((movie && !allows(data)) || (person && !allowsPerson(data))) {
       if (movie && data.id != null) blockedIds.add(Number(data.id));
       const error = new Error('Этот материал недоступен.');
@@ -83,15 +98,33 @@ const movieCatalog = (() => {
       url.searchParams.set('append_to_response', [...parts].join(','));
     }
     const response = await fetch(url, options);
+    // Consume failed responses before returning their HTTP status.
+    // Preserve error JSON for callers that explicitly request it.
+    let errorBody;
+    if(!response.ok){
+      try{
+        errorBody={data:await response.json()};
+      }catch(error){
+        errorBody={error};
+      }
+    }
+
     return {
       ok: response.ok,
       status: response.status,
       async json() {
+
+        if(errorBody){
+          const body=errorBody;
+          errorBody=null;
+          if("error" in body)throw body.error;
+          return body.data;
+        }
         const data = await response.json();
         if(!response.ok)return data;
         const normalized=window.KGSeries?.normalizeResponse(data,endpoint)||data,result=sanitize(normalized,endpoint);
         if(/^discover\/(?:movie|tv)$/.test(endpoint)&&['vote_average.desc','vote_count.desc'].includes(url.searchParams.get('sort_by'))){
-          const rows=Array.isArray(normalized.results)?normalized.results:[],ratings=rows.map(f=>Number(f.vote_average)),votes=rows.map(f=>Number(f.vote_count));
+          const rows=Array.isArray(normalized.results)?normalized.results:[],ratings=rows.map(f=>Number(f?.vote_average)),votes=rows.map(f=>Number(f?.vote_count));
           const valid=Array.isArray(normalized.results)&&ratings.every(r=>Number.isFinite(r)&&r>=0&&r<=10)&&votes.every(v=>Number.isInteger(v)&&v>=0);
           result._kgRankingPage={count:rows.length,valid,rMin:ratings.length?Math.min(...ratings):null,rMax:ratings.length?Math.max(...ratings):null,vMax:votes.length?Math.max(...votes):null,ratingDescending:valid&&ratings.every((r,i)=>!i||r<=ratings[i-1]),votesDescending:valid&&votes.every((v,i)=>!i||v<=votes[i-1])};
         }

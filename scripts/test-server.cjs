@@ -3,6 +3,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const {interfaceScriptFiles} = require("./interface-script-files.cjs");
 
 const ROOT = fs.realpathSync(
     path.resolve(__dirname, "..")
@@ -514,8 +515,7 @@ const ALLOWED = new Set(
     "home-recommendations.js",
     "home-releases.js",
     "index.html",
-    "interface-en.js",
-    "interface-i18n.js",
+    ...interfaceScriptFiles(ROOT),
     "legal-watch.js",
     "login-page.js",
     "mood-page.js",

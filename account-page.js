@@ -52,8 +52,11 @@
     const bars=dialog.querySelectorAll('.kga-strength i');bars.forEach((bar,i)=>bar.classList.toggle('on',i<Math.min(3,score)));
     const words=['Введите пароль','Слабый пароль','Средний пароль','Надёжный пароль','Надёжный пароль'];dialog.querySelector('[data-kga-strength]').textContent=uiText(words[score]);
   });
-  form.addEventListener('submit',event=>{
+  const submit = form.querySelector('button[type="submit"]');
+  let submission = null;
+  form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (submission) return;
     const invalid = [identifier, password].find(input => !input.value.trim());
     if (invalid) {
       message.textContent = uiText("Проверьте заполнение обязательных полей.");
@@ -61,10 +64,27 @@
       invalid.focus();
       return;
     }
-    dialog.close();
-    window.KGStartDemoSession("", form.elements.name.value);
+    const attempt = Symbol();
+    submission = attempt;
+    submit.disabled = true;
+    const opened = await window.KGStartDemoSession("", form.elements.name.value, () => {
+      if (submission !== attempt || !dialog.open) return false;
+      dialog.close();
+      return true;
+    });
+    if (submission !== attempt) return;
+    submission = null;
+    submit.disabled = false;
+    if (!opened && dialog.open) {
+      message.textContent = uiText("Хранилище браузера недоступно. Запись не сохранена.");
+      message.classList.add("error");
+      message.scrollIntoView({block:"nearest"});
+    }
   });
   dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    submission = null;
+    submit.disabled = false;
     form.reset();
     password.type = 'password';
     const eye = dialog.querySelector('[data-kga-eye]');

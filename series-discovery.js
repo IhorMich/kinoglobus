@@ -102,7 +102,7 @@
       const cc=film.origin_country?.[0]||'US';
       await presentFilmSearchResult(cc,{films:[...shuffle(left.filter(f=>f.id!==film.id)).slice(0,40),film],emmy:true,total:all.length,votes:film.vote_count||0},film,false);
       remember(film.id);
-    }catch(error){$('err').textContent=error.message;}
+    }catch(error){$('err').textContent=tmdbRequestErrorText([error],'Не удалось загрузить лауреатов «Эмми». Повторите поиск.');}
     finally{reelAbort();unlockSpin();}
   }
   window.KGSeriesDiscovery={MIN_VOTES,topCountries,candidates,remember,spinEmmy,notes,surpriseQuery,surprisePool,qualifies,countryOrder,topParams,emmySeries,awardText};

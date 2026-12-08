@@ -51,7 +51,7 @@
           ${poster}
           ${rating > 0 ? `
             <span class="absolute top-1.5 left-1.5 px-2 py-1 rounded-full bg-surface-container-lowest/90 text-primary font-label-sm text-label-sm whitespace-nowrap">
-              ★ ${rating.toFixed(1)}
+              ★ ${interfaceRatingFormat.format(rating)}
             </span>` : ""}
         </span>
 

@@ -31,17 +31,17 @@ test('FT-01.14 Country statistics cancellation and resume', async ({page,context
     await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();
     await open('IT');await expect.poll(()=>held).toBe(true);expect(pages('IT')).toEqual([1,2]);pass('Italy statistics request pending');
     await expect(detail.locator('[data-statistics-progress]')).toBeVisible();await expect(detail.locator('.kgc-stat-number')).toHaveCount(0);pass('Italy catalogue not completed');
-    await back();await open('FR');await rating('5.0');expect(delivered).toBe(false);pass('France completes while Italy pending');
+    await back();await open('FR');await rating('5,0');expect(delivered).toBe(false);pass('France completes while Italy pending');
     expect(pages('FR')).toEqual([1,2]);pass('France independent request sequence');
     // Observe actual loader completion without replacing its behavior.
     const finished=page.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/3/discover/movie'&&u.searchParams.get('with_origin_country')==='IT'&&u.searchParams.get('sort_by')==='vote_count.desc'&&u.searchParams.get('page')==='2';});
     release();const late=await finished;expect(await late.finished()).toBeNull();await expect.poll(()=>delivered).toBe(true);pass('Delayed Italy response delivered');
     // Wait for the browser to consume the response and settle the cancelled loader.
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    await expect(root).toHaveAttribute('data-code','FR');await rating('5.0');await expect(detail.locator('[data-statistics-retry]')).toHaveCount(0);pass('Late Italy response does not replace France rating');
+    await expect(root).toHaveAttribute('data-code','FR');await rating('5,0');await expect(detail.locator('[data-statistics-retry]')).toHaveCount(0);pass('Late Italy response does not replace France rating');
     const fr=await stored('FR');expect(fr.meta.complete).toBe(true);expect(fr.record.films.map(f=>f.id).sort((a,b)=>a-b)).toEqual(films('FR').map(f=>f.id));pass('France persisted catalogue remains exact');
     expect((await stored('IT')).meta.complete).not.toBe(true);pass('Cancelled Italy catalogue not marked complete');
-    await back();await open('IT');await rating('7.0');pass('Italy reopens and completes');
+    await back();await open('IT');await rating('7,0');pass('Italy reopens and completes');
     expect(pages('IT')).toEqual([1,2,2]);pass('Only missing Italy page requested again');
     const it=await stored('IT');expect(it.meta.complete).toBe(true);expect(it.record.films.map(f=>f.id).sort((a,b)=>a-b)).toEqual(films('IT').map(f=>f.id));pass('Resumed Italy catalogue exact');
     expect(errors).toEqual([]);pass('No JavaScript errors');

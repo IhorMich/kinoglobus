@@ -10,8 +10,10 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@babel/parser": "7.29.15",
     "@playwright/test": "1.65.1",
-    "@stryker-mutator/core": "9.6.1"
+    "@stryker-mutator/core": "9.6.1",
+    "angular-html-parser": "10.4.0"
   },
   "overrides": {
     "@stryker-mutator/core": {

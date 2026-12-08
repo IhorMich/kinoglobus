@@ -171,6 +171,12 @@
 
   async function load(root,deps){
     const token=++state.request,error=root.querySelector("#oscar-error"),retry=root.querySelector("#oscar-retry");
+    const noDatedFilms="Список лауреатов не содержит фильмов с датой выхода.";
+    const showLoadError=message=>{
+      error.textContent=message;
+      error.hidden=false;
+      if(retry)retry.hidden=false;
+    };
     if(retry)retry.hidden=true;
     if(!deps.hasKey()){error.textContent=uiText("Добавьте ключ TMDB на экране «Глобус», чтобы загрузить лауреатов.");error.hidden=false;return;}
     try{
@@ -180,7 +186,7 @@
       error.hidden=true;
       state.films=films.filter(f=>f&&f.id&&yearOf(f)).sort((a,b)=>yearOf(b)-yearOf(a));
       state.loaded=true;
-      if(!state.films.length)throw new Error(uiText("Список лауреатов не содержит фильмов с датой выхода."));
+      if(!state.films.length){showLoadError(uiText(noDatedFilms));return;}
       const years=state.films.map(yearOf);
       const header = root.querySelector("[data-oscar-summary]");
       if (header) header.textContent = uiText("{count} · {first}–{last}", {
@@ -197,8 +203,9 @@
       loadCountries(root,deps).catch(error=>console.warn("[Moven] Не удалось загрузить географию лауреатов:",error));
     }catch(e){
       if(token!==state.request)return;
-      error.textContent=e.message||uiText("Не удалось загрузить список лауреатов.");
-      error.hidden=false;if(retry)retry.hidden=false;
+      showLoadError(e?.code==="OSCAR_LIST_EMPTY"
+        ?uiText(noDatedFilms)
+        :tmdbRequestErrorText([e],"Не удалось загрузить список лауреатов."));
     }finally{if(token===state.request)state.loading=false;}
   }
   function renderDecades(root){
@@ -230,7 +237,7 @@
     const bg=backdrop?`<img class="w-full h-full object-cover" alt="${uiText("Кадр из фильма «{title}»", {title})}" src="${image(backdrop,"w780")}">`:'<div class="w-full h-full bg-surface-container-high"></div>';
     root.querySelector("#oscar-feature").innerHTML=`<article class="relative overflow-hidden rounded-2xl bg-surface-panel shadow-2xl p-3.5">
 <div class="relative w-full h-56 rounded-xl overflow-hidden bg-surface-container-high cursor-pointer" data-oscar-open="${f.id}" role="button" tabindex="0" aria-label="${uiText("Трейлер и подробности: {title}", {title})}">${bg}<div class="absolute inset-0 bg-gradient-to-t from-surface-panel via-surface-panel/40 to-transparent"></div>
-<div class="absolute top-2.5 left-2.5 flex items-center gap-1.5"><span class="px-2 py-1 rounded-md bg-canvas-obsidian/85 text-primary font-label-sm text-label-sm font-bold shadow-sm">★ ${rating?rating.toFixed(1):"—"}</span>${runtime?`<span class="px-2 py-1 rounded-md bg-canvas-obsidian/85 text-on-surface font-micro-caption text-micro-caption">${runtime}</span>`:""}</div>
+<div class="absolute top-2.5 left-2.5 flex items-center gap-1.5"><span class="px-2 py-1 rounded-md bg-canvas-obsidian/85 text-primary font-label-sm text-label-sm font-bold shadow-sm">★ ${rating?interfaceRatingFormat.format(rating):"—"}</span>${runtime?`<span class="px-2 py-1 rounded-md bg-canvas-obsidian/85 text-on-surface font-micro-caption text-micro-caption">${runtime}</span>`:""}</div>
 <div class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-cinema-velvet-deep/90 text-secondary font-label-sm text-label-sm font-semibold shadow-md"><span class="material-symbols-outlined text-[15px] align-middle mr-1">military_tech</span>${uiText("Лауреат")}</div>
 <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2"><div class="min-w-0"><div class="font-label-sm text-label-sm text-on-surface-variant mb-0.5">${countries.join(" / ")||uiText("Кинематограф мира")} · ${year}</div><h2 class="font-headline-md text-headline-md text-on-surface font-bold drop-shadow truncate">${title}</h2></div>${director?`<button type="button" data-kg-person-id="${director.id}" data-kg-person-name="${esc(director.name)}" data-kg-person-role="Режиссёр" class="kg-person-link text-sm shrink-0">${esc(director.name)}</button>`:""}</div></div>
 <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2.5 py-1 rounded-lg bg-surface-container-high text-primary font-micro-caption text-micro-caption font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-[13px] text-primary-container">trophy</span>${info.best?uiText("Оскар · Лучший фильм · {ceremony}-я церемония, {year}", {ceremony: info.n, year: info.year}):uiText("Фильм — лауреат «Оскара»")}</span><span class="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant font-micro-caption text-micro-caption">${year}</span></div>
@@ -305,7 +312,7 @@
         const studio=(f.production_companies||[])[0]?.name||countries||uiText("Лауреат премии «Оскар»");
         return `<article class="flex flex-col gap-2 p-3 rounded-xl bg-surface-panel shadow-md hover:bg-surface-container-low transition-colors"><div class="flex items-center gap-3">
 <button type="button" class="flex items-center gap-3 min-w-0 flex-1 text-left" data-oscar-open="${f.id}" aria-label="${uiText("Подробности: {title}", {title})}">
-<span class="relative block w-[68px] h-[100px] rounded-lg overflow-hidden shrink-0 bg-surface-container-high shadow-md">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="${uiText("Постер «{title}»", {title})}" src="${image(f.poster_path,"w185")}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-text-muted">movie</span>'}<span class="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${Number(f.vote_average||0).toFixed(1)}</span></span>
+<span class="relative block w-[68px] h-[100px] rounded-lg overflow-hidden shrink-0 bg-surface-container-high shadow-md">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="${uiText("Постер «{title}»", {title})}" src="${image(f.poster_path,"w185")}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-text-muted">movie</span>'}<span class="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${interfaceRatingFormat.format(Number(f.vote_average||0))}</span></span>
 <span class="flex flex-col gap-1 min-w-0 flex-1"><span class="flex items-center gap-1.5 min-w-0"><span class="shrink-0 px-2 py-1 rounded-full bg-primary-container text-on-primary-container font-micro-caption text-micro-caption font-bold">${info.best?uiText("Оскар {year}", {year: info.year}):uiText("Лауреат «Оскара»")}</span><span class="font-micro-caption text-micro-caption text-text-muted truncate">${esc(studio)}</span></span><span class="block font-headline-sm text-headline-sm text-on-surface font-bold leading-tight" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${title}</span><span class="block font-body-sm text-body-sm text-text-muted" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(f.overview||uiText("Фильм входит в коллекцию лауреатов премии «Оскар»."))}</span><span class="font-micro-caption text-micro-caption text-primary-container">${y?`${uiText("Фильм {year} года", {year: y})}`:""}${info.best?` · ${uiText("{number}-я церемония", {number: info.n})}`:""}</span></span>
 <span class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary-container shrink-0"><span class="material-symbols-outlined">play_circle</span></span></button>
 </div>
@@ -313,7 +320,7 @@
       }
       return `<article class="flex flex-col gap-2 p-3 rounded-xl bg-surface-panel shadow-md hover:bg-surface-container-low transition-colors">
 <div class="kg-bookmark-row"><button type="button" class="flex gap-3 text-left w-full" data-oscar-open="${f.id}" aria-label="${uiText("Трейлер и подробности: {title}", {title})}">
-<span class="relative block w-20 h-28 rounded-lg overflow-hidden shrink-0 bg-surface-container-high shadow-md">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="${uiText("Постер «{title}»", {title})}" src="${image(f.poster_path,"w185")}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-text-muted">movie</span>'}<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${Number(f.vote_average||0).toFixed(1)}</span></span>
+<span class="relative block w-20 h-28 rounded-lg overflow-hidden shrink-0 bg-surface-container-high shadow-md">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="${uiText("Постер «{title}»", {title})}" src="${image(f.poster_path,"w185")}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-text-muted">movie</span>'}<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${interfaceRatingFormat.format(Number(f.vote_average||0))}</span></span>
 <span class="flex flex-col justify-between min-w-0 flex-1 py-0.5"><span class="block"><span class="flex items-center justify-between gap-1"><span class="font-micro-caption text-micro-caption text-primary flex items-center gap-1 truncate"><span data-oscar-country="${f.id}">${esc(countries||uiText("Кинематограф мира"))}</span><span>• ${y}</span></span><span class="font-micro-caption text-micro-caption px-1.5 py-0.5 rounded bg-secondary-container/40 text-secondary font-semibold shrink-0">${info.best?uiText("Лучший фильм"):uiText("Лауреат")}</span></span>
 <span class="block font-headline-sm text-headline-sm text-on-surface font-semibold truncate mt-0.5">${title}</span>
 ${info.best?`<span class="block font-micro-caption text-micro-caption text-primary-container mt-0.5">${uiText("Оскар {year} · {number}-я церемония", {year: info.year, number: info.n})}</span>`:""}

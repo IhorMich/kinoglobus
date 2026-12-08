@@ -3,8 +3,10 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let activeDialog=null;
   window.KGConfirmRemoval=({kind,title,onSettings})=>{
-    if(activeDialog?.open)return Promise.resolve(false);
+    if(activeDialog)return Promise.resolve(false);
     const watched=kind==='watched',note=kind==='note',follow=kind==='follow',opener=document.activeElement;
+    const bookmarkId = kind === "bookmark" ? opener?.dataset?.kgBookmark : null;
+    const openerDialog = bookmarkId ? opener.closest("dialog") : null;
     const heading=uiText(watched?'Снять отметку «Просмотрено»?':note?'Удалить заметку?':follow?'Перестать следить?':'Убрать из закладок?');
     const confirmLabel=uiText(watched?'Снять отметку':note?'Удалить':follow?'Перестать следить':'Убрать');
     const dialog=document.createElement('dialog');
@@ -20,7 +22,10 @@
         if(dialog.open)dialog.close();
         activeDialog=null;
         dialog.remove();
-        if(opener?.isConnected)opener.focus({preventScroll:true});
+        const focusTarget = opener?.isConnected ? opener : openerDialog?.open
+          ? openerDialog.querySelector(`[data-kg-bookmark="${CSS.escape(bookmarkId)}"]`)
+          : null;
+        focusTarget?.focus({preventScroll:true});
         resolve(approved);
         if(showSettings)onSettings?.();
       };

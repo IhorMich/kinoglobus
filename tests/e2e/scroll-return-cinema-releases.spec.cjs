@@ -277,10 +277,10 @@ test("FT-02.05 theatrical releases and recovery",
       .toHaveText(dateText);
 
     if (Number(film.vote_average) > 0) {
-      await expect(button.getByText(
-        `★ ${Number(film.vote_average).toFixed(1)}`,
-        {exact:true}
-      )).toBeVisible();
+      const score = Number(film.vote_average).toLocaleString("ru-RU", {
+        minimumFractionDigits: 1, maximumFractionDigits: 1
+      });
+      await expect(button.getByText(`★ ${score}`, {exact:true})).toBeVisible();
     }
 
     console.log("CARD_VERIFIED:", JSON.stringify({

@@ -10,6 +10,20 @@ const interfaceLanguage = (() => {
 })();
 document.documentElement.lang = interfaceLanguage;
 const interfaceRegionNames = new Intl.DisplayNames([interfaceLanguage], {type: "region"});
+const interfaceCountFormat = new Intl.NumberFormat(interfaceLanguage);
+const interfaceCompactCountFormat = new Intl.NumberFormat(interfaceLanguage, {
+  notation: "compact", maximumFractionDigits: 1
+});
+const interfaceRatingFormat = new Intl.NumberFormat(interfaceLanguage, {
+  minimumFractionDigits: 1, maximumFractionDigits: 1
+});
+const interfaceCountRules = new Intl.PluralRules(interfaceLanguage);
+
+function uiCountText(count, one, few, other, values = {}) {
+  const category = interfaceCountRules.select(count);
+  const template = category === "one" ? one : category === "few" ? few : other;
+  return uiText(template, {...values, count: interfaceCountFormat.format(count)});
+}
 
 function uiText(source, values = {}) {
   const dictionary = window.KGInterfaceDictionaries?.[interfaceLanguage];

@@ -62,7 +62,7 @@ window.KGEmmyWinners = {
         },
         {
           "year": 1955,
-          "category": "drama",
+          "category": "writing",
           "sourceCategory": "Best Written Dramatic Material",
           "source": "https://www.televisionacademy.com/awards/nominees-winners/1955/outstanding-writing-for-a-drama-series",
           "awardId": "b90d3d80-5ab4-47c3-b629-6138f5c355c0",
@@ -95,7 +95,7 @@ window.KGEmmyWinners = {
       "awards": [
         {
           "year": 1954,
-          "category": "series",
+          "category": "acting",
           "sourceCategory": "Best Male Star Of Regular Series",
           "source": "https://www.televisionacademy.com/awards/nominees-winners/1954/best-actor",
           "awardId": "86afed66-1f34-4985-a46c-6f950394ef24",
@@ -583,7 +583,7 @@ window.KGEmmyWinners = {
       "awards": [
         {
           "year": 1954,
-          "category": "series",
+          "category": "acting",
           "sourceCategory": "Best Female Star Of Regular Series",
           "source": "https://www.televisionacademy.com/awards/nominees-winners/1954/best-actress",
           "awardId": "f9a0c27e-d498-4b23-9cff-1e527e72a59c",
@@ -897,7 +897,7 @@ window.KGEmmyWinners = {
       "awards": [
         {
           "year": 1955,
-          "category": "comedy",
+          "category": "writing",
           "sourceCategory": "Best Written Comedy Material",
           "source": "https://www.televisionacademy.com/awards/nominees-winners/1955/outstanding-writing-for-a-comedy-series",
           "awardId": "6547a0fe-5b9d-464a-a0c8-813de74883c5",

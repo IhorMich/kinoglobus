@@ -567,6 +567,8 @@ test("GLOBE-02 graphics profiles and persistence", async ({ page, context }) => 
         );
     }
 
+    const resourceBaselines = new Map();
+
     async function verifyProfile(p, mode, label) {
         try {
             await expect.poll(async () => {
@@ -601,11 +603,19 @@ test("GLOBE-02 graphics profiles and persistence", async ({ page, context }) => 
             timeout: 15000
         }).toBe(true);
 
-        console.log(
-            "PROFILE_STATE:",
-            JSON.stringify(await read(p))
-        );
-
+        const state = await read(p);
+        if (p === page) {
+            const {memory} = state;
+            expect(memory.textures).toBeGreaterThan(0);
+            expect(memory.geometries).toBeGreaterThan(0);
+            if (resourceBaselines.has(mode)) {
+                expect(memory, `WebGL resource counts after returning to ${mode}`)
+                    .toEqual(resourceBaselines.get(mode));
+            } else {
+                resourceBaselines.set(mode, memory);
+            }
+        }
+        console.log("PROFILE_STATE:", JSON.stringify(state));
         pass(label);
     }
 
@@ -769,6 +779,13 @@ test("GLOBE-02 graphics profiles and persistence", async ({ page, context }) => 
         "Final profile remains stable"
     );
 
+    expect(resourceBaselines.size).toBe(3);
+    const economy = resourceBaselines.get("economy");
+    const maximum = resourceBaselines.get("maximum");
+    expect(economy.textures).toBeLessThan(maximum.textures);
+    console.log("FT-11.01 WEBGL_RESOURCES:", JSON.stringify(Object.fromEntries(resourceBaselines)));
+    pass("Repeated profile changes return to the same texture and geometry counts");
+
     const reopened = await openSettings(page);
 
     await verifySelection(
@@ -859,7 +876,7 @@ test("GLOBE-02 graphics profiles and persistence", async ({ page, context }) => 
 
     await restored.close();
 
-    expect(checks).toBe(15);
+    expect(checks).toBe(16);
 
     console.log("GRAPHICS_PROFILES: 3/3");
     console.log("GRAPHICS_ERRORS:", JSON.stringify(graphicsErrors));

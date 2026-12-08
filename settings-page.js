@@ -440,7 +440,7 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
 <div class="pt-2 text-[11px] text-text-muted font-micro-caption flex items-center justify-center gap-3">
 <a class="hover:text-primary-container transition-colors" href="https://developer.themoviedb.org/docs" rel="noopener noreferrer" target="_blank">TMDB API Docs</a>
 </div>
-<div class="pt-2 border-t border-surface-border-subtle/60 text-[10px] text-text-muted/80 font-micro-caption tracking-wide text-center" data-kgs-build-number>Сборка приложения: DEV-2026.11.18.01</div>
+<div class="pt-2 border-t border-surface-border-subtle/60 text-[10px] text-text-muted/80 font-micro-caption tracking-wide text-center" data-kgs-build-number>${uiText("Сборка приложения: {build}", {build:"DEV-2026.11.18.01"})}</div>
 </section>
 </div>
 <div class="kgs-nav" data-kgs-nav></div>
@@ -614,15 +614,31 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
     $("[data-kgs-message]").textContent = uiText("Ключ сохранён. При желании проверьте соединение.");
     sync();
   });
-  $("[data-kgs-check]").addEventListener("click", async () => {
+  const checkConnection = $("[data-kgs-check]");
+  checkConnection.addEventListener("click", async () => {
     const message = $("[data-kgs-message]");
-    if (!apiKey) { message.textContent = uiText("Сначала добавьте ключ TMDB."); return; }
-    message.textContent = uiText("Проверяем соединение…");
+    const checkedKey = apiKey;
+    if (!checkedKey) { message.textContent = uiText("Сначала добавьте ключ TMDB."); return; }
+
+    const checking = uiText("Проверяем соединение…");
+    checkConnection.disabled = true;
+    message.textContent = checking;
+    let result;
+
     try {
-      const response = await movieCatalog.request(`https://api.themoviedb.org/3/configuration?api_key=${encodeURIComponent(apiKey)}`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      message.textContent = uiText("TMDB ответил успешно — соединение работает.");
-    } catch (error) { message.textContent = uiText("Не удалось проверить соединение: {error}", {error: error.message}); }
+      const response = await movieCatalog.request(`https://api.themoviedb.org/3/configuration?api_key=${encodeURIComponent(checkedKey)}`);
+      if (response.ok) result = "TMDB ответил успешно — соединение работает.";
+      else if (response.status === 401) result = "TMDB отклонил ключ. Проверьте его и введите заново.";
+      else result = "TMDB недоступен, попробуйте ещё раз.";
+    } catch {
+      result = "Не удалось подключиться к TMDB. Проверьте интернет-соединение и попробуйте ещё раз.";
+    } finally {
+      checkConnection.disabled = false;
+    }
+
+    if (apiKey === checkedKey && message.textContent === checking) {
+      message.textContent = uiText(result);
+    }
   });
 
   $("[data-kgs-fx]").addEventListener("click", () => { toggleVibration(); sync(); });
@@ -734,6 +750,8 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
       next.focus();
     });
   });
+
+  window.addEventListener("kg:settings-reset", refreshGraphicsSettings);
 
   new MutationObserver(refreshGraphicsSettings).observe(dialog, {
     attributes: true,

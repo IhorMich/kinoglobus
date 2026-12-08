@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const {loadLocale} = require("./helpers/interface-locale-contract.cjs");
 const {test} = require("node:test");
 
 const html = fs.readFileSync("index.html","utf8");
@@ -17,7 +18,12 @@ const end = html.indexOf(
 
 assert.ok(start >= 0 && end > start);
 
-const source = html.slice(start,end);
+const errorStart = html.indexOf("function tmdbRequestErrorText(");
+const errorEnd = html.indexOf("async function spinTop(){", errorStart);
+assert.ok(errorStart >= 0 && errorEnd > errorStart);
+
+const source = html.slice(errorStart, errorEnd) + html.slice(start, end);
+const russianCopy = loadLocale().render;
 
 const KEY = "kgMovie.oscar.recent.v1";
 const EMMY = "kgSeries.emmy.recent.v1";
@@ -133,7 +139,7 @@ function setup(options={}) {
         shuffle:items=>[...items],
 
         $:id=>elements[id],
-        uiText:s=>s,
+        uiText:russianCopy,
         audio:()=>{},
         showKeyUi:()=>{},
 
@@ -536,7 +542,7 @@ function check(name,fn){
 
         assert.equal(
             s.elements.err.textContent,
-            "Presentation failed"
+            "Список лауреатов недоступен, попробуйте ещё раз."
         );
 
         assert.equal(

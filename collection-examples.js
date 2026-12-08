@@ -317,7 +317,7 @@ window.KGCollectionExamples = {
   },
   "tv-uadrama": {
     ru: ["Нюхач", "Поймать Кайдаша", "Первые ласточки"],
-    en: ["Нюхач", "To Catch the Kaidash", "Early Swallows"],
+    en: ["The Sniffer", "To Catch the Kaidash", "Early Swallows"],
     original: ["Нюхач", "Спіймати Кайдаша", "Перші Ластівки"],
   },
   "tv-usanimation": {

@@ -189,6 +189,7 @@
 }
 
 #kg-personal-calendar .kg-mc-chips {
+  min-height: 36px;
   padding: 0;
   scrollbar-width: none;
 }

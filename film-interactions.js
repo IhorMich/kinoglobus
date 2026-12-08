@@ -321,18 +321,34 @@
     return data.combined_credits;
   }
   const biographyPreviewLength=320;
+  const fallbackLanguage=profileLocale==="en-US"?"ru":"en";
+  const fallbackLocale=fallbackLanguage==="ru"?"ru-RU":"en-US";
+  const fallbackHeading=fallbackLanguage==="ru"?"Биография на русском":"Биография на английском";
+  const fallbackBiographies=new Map();
+  function loadFallbackBiography(id) {
+    const key=`${id}:${apiKey}`;
+    if(!fallbackBiographies.has(key)){
+      fallbackBiographies.set(key,tmdb(`person/${id}`,{},fallbackLocale)
+        .then(data=>String(data.biography||"").trim()).catch(()=>{
+          fallbackBiographies.delete(key);
+          return "";
+        }));
+    }
+    return fallbackBiographies.get(key);
+  }
+  window.KGPersonBiography={loadFallback:loadFallbackBiography,fallbackLanguage,fallbackHeading};
   function paintPersonBiography(root,biography,original="") {
     const section=root.querySelector(".kgpi-person-bio");
     const preview=section.querySelector("[data-kg-person-bio-preview]");
     const details=section.querySelector("details");
     const text=section.querySelector("[data-kg-person-bio-full]");
     const alternate=section.querySelector("[data-kg-person-bio-original]");
-    const englishOnly=!biography&&Boolean(original);
-    if(englishOnly){biography=original;original="";}
-    const language=englishOnly?"en":interfaceLanguage;
+    const fallbackOnly=!biography&&Boolean(original);
+    if(fallbackOnly){biography=original;original="";}
+    const language=fallbackOnly?fallbackLanguage:interfaceLanguage;
     const abbreviated=biography.length>biographyPreviewLength;
     section.hidden=!biography;
-    section.querySelector("h2").textContent=uiText(englishOnly?"Биография на английском":"Биография");
+    section.querySelector("h2").textContent=uiText(fallbackOnly?fallbackHeading:"Биография");
     preview.lang=text.lang=language;
     preview.hidden=!biography;
     preview.textContent=abbreviated?biography.slice(0,biographyPreviewLength).replace(/\s+\S*$/,"")+"…":biography;
@@ -342,15 +358,11 @@
     alternate.querySelector("p").textContent=original;
     details.hidden=!abbreviated&&!original;
   }
-  function loadPersonBiography(root,data,path,locale,isCurrent) {
+  function loadPersonBiography(root,data,id,isCurrent) {
     const biography=String(data.biography||"").trim();
     paintPersonBiography(root,biography);
-    if(locale==="en-US"||biography.length>=biographyPreviewLength)return;
-    data.englishBiography ||= tmdb(path,{},"en-US").then(profile=>String(profile.biography||"").trim()).catch(()=>{
-      delete data.englishBiography;
-      return "";
-    });
-    data.englishBiography.then(original=>{
+    if((interfaceLanguage==="en"&&biography)||biography.length>=biographyPreviewLength)return;
+    loadFallbackBiography(id).then(original=>{
       if(isCurrent()&&original.length>biography.length)paintPersonBiography(root,biography,original);
     });
   }
@@ -422,7 +434,7 @@
           <details data-kg-person-bio-details hidden>
             <summary><span>${label("Читать полностью")}</span><span>${label("Свернуть")}</span></summary>
             <p data-kg-person-bio-full hidden></p>
-            <div data-kg-person-bio-original lang="en" hidden><h3>${label("Биография на английском")}</h3><p></p></div>
+            <div data-kg-person-bio-original lang="${fallbackLanguage}" hidden><h3>${label(fallbackHeading)}</h3><p></p></div>
           </details>
         </section>
         <section class="kgpi-person-photos" data-kg-person-photos hidden>
@@ -511,7 +523,7 @@
         if(/^\/[\w.-]+$/.test(cached||""))paintPortrait(root,image(cached,"h632"));
         else preloadPersonBackdrop(id).then(art=>{if(current()&&art)paintPortrait(root,art.src);}).catch(()=>{});
       }
-      loadPersonBiography(root,data,`person/${id}`,profileLocale,current);
+      loadPersonBiography(root,data,id,current);
       loadPersonPhotos(root,id,current);
       const credits=await personCredits(id,data);
       if(!current())return;
@@ -531,14 +543,62 @@
     document.addEventListener(event,()=>{const root=modal();if(root?.open)renderPersonFilmography(root);});
   }
 
+
+  // Share raw related responses without sharing context filters.
+  const relatedPages=new Map();
+  const RELATED_PAGE_TTL=5*60*1000;
+  const RELATED_PAGE_LIMIT=128;
+
+  async function relatedPage(path){
+    let key="";try{key=apiKey||"";}catch{}
+    if(!key)return tmdb(path,{page:"1"},"ru-RU");
+
+    const cacheKey=JSON.stringify([key,path,"1","ru-RU"]);
+    const cached=relatedPages.get(cacheKey);
+    const now=Date.now();
+
+    if(cached&&(cached.pending||cached.expires>now)){
+      return structuredClone(await cached.promise);
+    }
+
+    for(const [k,v] of relatedPages){
+      if(!v.pending&&v.expires<=now)relatedPages.delete(k);
+    }
+
+    const entry={pending:true,expires:0,promise:null};
+
+    entry.promise=tmdb(path,{page:"1"},"ru-RU").then(data=>{
+      entry.pending=false;
+      entry.expires=Date.now()+RELATED_PAGE_TTL;
+
+      const completed=[...relatedPages].filter(
+        ([,value])=>!value.pending
+      );
+
+      while(completed.length>RELATED_PAGE_LIMIT){
+        relatedPages.delete(completed.shift()[0]);
+      }
+
+      return data;
+    }).catch(error=>{
+      if(relatedPages.get(cacheKey)===entry){
+        relatedPages.delete(cacheKey);
+      }
+      throw error;
+    });
+
+    relatedPages.set(cacheKey,entry);
+    return structuredClone(await entry.promise);
+  }
+
   async function related(section){
     const id=section.dataset.filmId;if(!id)return;
     const key=section.dataset.contextKey||"",cacheKey=`${id}:${key}`;if(relatedCache.has(cacheKey)){paint(section,relatedCache.get(cacheKey));return;}
     const list=section.querySelector("[data-kg-related-list]");if(!list)return;
     try{
       const pool=pools.get(key),allowed=pool&&section.dataset.globalRelated!=="true"?new Set(pool.map(f=>Number(f.id))):null;
-      const data=await tmdb(`movie/${id}/recommendations`,{page:"1"});let results=(data.results||[]).filter(f=>Number(f.id)!==Number(id)&&(!allowed||allowed.has(Number(f.id))));
-      if(results.length<8){const similar=await tmdb(`movie/${id}/similar`,{page:"1"});const have=new Set(results.map(f=>Number(f.id)));results=results.concat((similar.results||[]).filter(f=>Number(f.id)!==Number(id)&&!have.has(Number(f.id))&&(!allowed||allowed.has(Number(f.id)))));}
+      const data=await relatedPage(`movie/${id}/recommendations`);let results=(data.results||[]).filter(f=>Number(f.id)!==Number(id)&&(!allowed||allowed.has(Number(f.id))));
+      if(results.length<8){const similar=await relatedPage(`movie/${id}/similar`);const have=new Set(results.map(f=>Number(f.id)));results=results.concat((similar.results||[]).filter(f=>Number(f.id)!==Number(id)&&!have.has(Number(f.id))&&(!allowed||allowed.has(Number(f.id)))));}
       if(pool&&results.length<8){const have=new Set(results.map(f=>Number(f.id)));const current=pool.find(f=>Number(f.id)===Number(id));const genres=new Set(current&&current.genre_ids||[]);const fallback=pool.filter(f=>Number(f.id)!==Number(id)&&!have.has(Number(f.id))).sort((a,b)=>{const score=f=>(f.genre_ids||[]).filter(g=>genres.has(g)).length*5+(Number(f.vote_average)||0)*.5+(Number(f.popularity)||0)*.01;return score(b)-score(a);});results=results.concat(fallback);}
       const uniqueResults = new Map();
         for (const film of results) {
@@ -551,7 +611,12 @@
         results = [...uniqueResults.values()];
         relatedCache.set(cacheKey, results);
         paint(section, results);
-    }catch(error){list.innerHTML=`<span class="text-xs text-[rgb(var(--kg-text-muted))]">${uiText("Не удалось загрузить похожие фильмы.")}</span>`;console.warn("[Moven] related films:",error);}
+    }catch(error){
+      const isSeries=window.KGSeries?.isSeriesId(Number(id));
+      const message=uiText(isSeries?"Не удалось загрузить похожие сериалы.":"Не удалось загрузить похожие фильмы.");
+      list.innerHTML=`<span class="text-xs text-[rgb(var(--kg-text-muted))]">${esc(message)}</span>`;
+      console.warn("[Moven] related films:",error);
+    }
   }
   function paint(section, films) {
     const list = section.querySelector("[data-kg-related-list]");
@@ -575,7 +640,9 @@
 
     list.innerHTML = rankedFilms.length
       ? rankedFilms.slice(0, 14).map(filmButton).join("")
-      : `<span class="text-xs text-[rgb(var(--kg-text-muted))]">${uiText("В этом списке больше нет похожих фильмов.")}</span>`;
+      : `<span class="text-xs text-[rgb(var(--kg-text-muted))]">${esc(uiText(isSeries
+          ? "В этом списке больше нет похожих сериалов."
+          : "В этом списке больше нет похожих фильмов."))}</span>`;
   }
 
   function refreshRelatedPreferences() {

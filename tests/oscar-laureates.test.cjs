@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const {loadLocale} = require("./helpers/interface-locale-contract.cjs");
 
 const html = fs.readFileSync("index.html","utf8");
 const start = html.indexOf('const OSCAR_LIST="101353";');
@@ -9,7 +10,13 @@ const end = html.indexOf("async function spin(countryCode",start);
 
 assert.ok(start >= 0 && end > start);
 
-const source = html.slice(start,end);
+const errorStart = html.indexOf("function tmdbRequestErrorText(");
+const errorEnd = html.indexOf("async function spinTop(){", errorStart);
+assert.ok(errorStart >= 0 && errorEnd > errorStart);
+
+const source = html.slice(errorStart, errorEnd) + html.slice(start, end);
+const russianCopy = loadLocale().render;
+const englishCopy = loadLocale(JSON.stringify("en")).render;
 const RECENT = [
     581734,776503,545611,
     872585,1064213,1054867
@@ -107,7 +114,7 @@ function setup(options={}) {
         pick:items=>items[0],
         shuffle:items=>[...items],
         $:id=>elements[id],
-        uiText:s=>s,
+        uiText:options.interfaceLocale === "en" ? englishCopy : russianCopy,
         audio:()=>events.push("audio"),
         showKeyUi:()=>events.push("key"),
         lockSpin:()=>{
@@ -460,11 +467,16 @@ test("31 List failure unlocks interface",async()=>{
 });
 
 test("32 Presentation failure unlocks interface",async()=>{
-    const s=setup({presentError:true});
-    await s.api.spinOscar();
-    assert.equal(s.elements.err.textContent,"Presentation failed");
-    assert.equal(s.elements.go.disabled,false);
-    assert.deepEqual(s.events.slice(-2),["abort","unlock"]);
+    for (const [interfaceLocale, expected] of [
+        ["ru", "Список лауреатов недоступен, попробуйте ещё раз."],
+        ["en", "Could not load the list of award winners. Try again."]
+    ]) {
+        const s=setup({presentError:true,interfaceLocale});
+        await s.api.spinOscar();
+        assert.equal(s.elements.err.textContent,expected);
+        assert.equal(s.elements.go.disabled,false);
+        assert.deepEqual(s.events.slice(-2),["abort","unlock"]);
+    }
 });
 
 test("33 Reel has at most 40 fillers and one winner",async()=>{

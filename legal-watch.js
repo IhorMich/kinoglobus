@@ -59,28 +59,57 @@
     style.textContent=`.kgw-row{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:9px}.kgw-service{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;flex:none;overflow:hidden;border:1px solid rgb(var(--kg-accent-muted)/0.21961);border-radius:12px;background:linear-gradient(145deg,rgb(var(--kg-neutral-79)),rgb(var(--kg-neutral-39)));box-shadow:0 3px 12px rgb(var(--kg-black)/0.26667);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.kgw-service:hover,.kgw-service:focus-visible{transform:translateY(-2px);border-color:rgb(var(--kg-primary-fixed-dim));box-shadow:0 5px 16px rgb(var(--kg-black)/0.46667);outline:none}.kgw-service img{display:block;width:100%;height:100%;padding:4px;object-fit:contain;border-radius:11px;background:transparent}.kgw-service-fallback{display:grid;place-items:center;width:100%;height:100%;color:rgb(var(--kg-accent-warm));font:700 14px/1 system-ui,sans-serif}.kgw-info{display:grid;gap:6px;font-size:12px}.kgw-links{display:flex;flex-wrap:wrap;gap:8px}.kgw-info a:not(.kgw-service){text-decoration:underline}.kgw-row[hidden]{display:none}@media(min-width:640px){.kgw-row{gap:11px}.kgw-service{width:48px;height:48px}}`;
     document.head.appendChild(style);
   }
-  async function providerData(id){
-    if(cache.has(id))return cache.get(id);
-    const promise=(async()=>{let key="";try{key=apiKey||"";}catch{}if(!key)throw new Error("missing TMDB key");const response=await movieCatalog.request(`https://api.themoviedb.org/3/movie/${encodeURIComponent(id)}/watch/providers?api_key=${encodeURIComponent(key)}`);if(!response.ok)throw new Error(`TMDB ${response.status}`);const json=await response.json();return json.results||{};})().catch(error=>{cache.delete(id);throw error;});
-    cache.set(id,promise);return promise;
+  async function providerData(id) {
+    const cacheKey = String(id);
+    if (cache.has(cacheKey)) return cache.get(cacheKey);
+    const promise = (async () => {
+      let key = "";
+      try { key = apiKey || ""; } catch {}
+      if (!key) throw new Error("missing TMDB key");
+      const response = await movieCatalog.request(
+        `https://api.themoviedb.org/3/movie/${encodeURIComponent(cacheKey)}/watch/providers?api_key=${encodeURIComponent(key)}`
+      );
+      if (!response.ok) throw new Error(`TMDB ${response.status}`);
+      const json = await response.json();
+      return json.results || {};
+    })().catch(error => {
+      cache.delete(cacheKey);
+      throw error;
+    });
+    cache.set(cacheKey, promise);
+    return promise;
   }
-  function regionProviders(all,code) {
+  function regionProviders(all, code) {
     const result = all[code] || {};
-    const groups=["flatrate","free","ads","rent","buy"],seen=new Set(),providers=[];
-    for(const group of groups)for(const provider of result[group]||[]){if(!seen.has(provider.provider_id)){seen.add(provider.provider_id);providers.push(provider);}}
+    const groups = ["flatrate", "free", "ads", "rent", "buy"];
+    const seen = new Set();
+    const providers = [];
+    for (const group of groups) {
+      const entries = result[group];
+      if (!Array.isArray(entries)) continue;
+      for (const provider of entries) {
+        const value = provider?.provider_id;
+        if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) continue;
+        const id = Number(value);
+        if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+        seen.add(id);
+        providers.push(provider);
+      }
+    }
     return providers;
   }
+  const providerName = provider => typeof provider.provider_name === "string" ? provider.provider_name.trim() : "";
   async function providersFor(id) {
-    const code=region();
-    if (!code) return {region:code,names:[]};
-    const all=await providerData(id);
-    return {region:code,names:regionProviders(all,code).map(provider=>provider.provider_name).filter(Boolean)};
+    const code = region();
+    if (!code) return {region: code, names: []};
+    const all = await providerData(id);
+    return {region: code, names: regionProviders(all, code).map(providerName).filter(Boolean)};
   }
   function render(section,all){
     const items=regionProviders(all,region()).slice(0,3);
     if(!items.length){section.innerHTML="";section.hidden=true;return;}
     const links=items.map(provider=>{
-      const name=provider.provider_name||uiText("Сервис просмотра");
+      const name=providerName(provider)||uiText("Сервис просмотра");
       const site=officialSites.find(([pattern])=>pattern.test(name))?.[1];
       const href=site||`https://apps.apple.com/search?term=${encodeURIComponent(name)}`;
       const logo=provider.logo_path?`<img src="https://image.tmdb.org/t/p/w92${escape(provider.logo_path)}" alt="${escape(name)}" loading="lazy">`:`<span class="kgw-service-fallback" aria-hidden="true">${escape(name.slice(0,2).toUpperCase())}</span>`;

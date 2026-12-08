@@ -63,7 +63,7 @@ test('FT-01.11 Country statistics and eras', async ({page, context}) => {
     pass('Statistics error and retry control');
     fail = false;
     await detail.locator('[data-statistics-retry]').click();
-    await expect(detail.locator('.kgc-stat-number')).toHaveText('7.1',{timeout:30000});
+    await expect(detail.locator('.kgc-stat-number')).toHaveText('7,1',{timeout:30000});
     pass('Retry recovers complete average');
     await expect(detail.locator('.kgc-stat-summary .kgc-kicker')).toHaveText('Весь каталог страны · 25 фильмов');
     await expect(detail.locator('.kgc-stat-bar')).toHaveCount(10);
@@ -92,10 +92,10 @@ test('FT-01.11 Country statistics and eras', async ({page, context}) => {
     await expect(grid.locator('[data-catalog-page-note]')).toHaveText('Показано 20 из 25');
     pass('Reset rating filter');
     await grid.locator('[data-return-statistics]').click();
-    await expect(detail.locator('.kgc-stat-number')).toHaveText('7.1');
+    await expect(detail.locator('.kgc-stat-number')).toHaveText('7,1');
     pass('Return to rating');
     await detail.locator('[data-passport-back]').click();
-    await expect(tile('rating').locator('.kgc-passport-value')).toHaveText('7.1');
+    await expect(tile('rating').locator('.kgc-passport-value')).toHaveText('7,1');
     await expect(tile('rating')).toBeFocused();
     pass('Rating passport value and focus');
     await tile('epochs').click();

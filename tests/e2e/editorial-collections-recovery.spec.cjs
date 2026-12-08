@@ -90,7 +90,7 @@ test("FT-04.03.2 editorial collection enriches, retains snapshots and recovers",
     await expect(total).toHaveText("19 картин");
     await expect(card(389)).toContainText("Обновлённые присяжные");
     await expect(card(389)).toContainText("Обновлённое описание присяжных.");
-    await expect(card(389)).toContainText("9.7");
+    await expect(card(389)).toContainText("9,7");
     expect([...new Set(requests.map(request => request.id))].sort((a, b) => a - b))
         .toEqual([...curatedIds].sort((a, b) => a - b));
     expect(requests.every(request => request.language === "ru-RU")).toBe(true);

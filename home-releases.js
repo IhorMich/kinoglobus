@@ -21,10 +21,12 @@
   };
   const releaseDate = film => {
     const date = new Date(film.release_date + "T12:00:00");
-    return Number.isNaN(+date) ? "" : date.toLocaleDateString(interfaceLanguage, {day:"numeric", month:"short"});
+    return Number.isNaN(+date) || day(date, 0) !== film.release_date
+      ? "" : date.toLocaleDateString(interfaceLanguage, {day:"numeric", month:"short"});
   };
+  const ratingFormat = new Intl.NumberFormat(interfaceLanguage, {minimumFractionDigits:1, maximumFractionDigits:1});
   const rating = film => Number(film.vote_average) > 0
-    ? `<span class="px-2 py-1 rounded-full bg-surface-container-lowest/90 text-primary font-label-sm text-label-sm whitespace-nowrap">★ ${Number(film.vote_average).toFixed(1)}</span>`
+    ? `<span class="px-2 py-1 rounded-full bg-surface-container-lowest/90 text-primary font-label-sm text-label-sm whitespace-nowrap">★ ${ratingFormat.format(film.vote_average)}</span>`
     : "";
 
   let activeDetail = "";

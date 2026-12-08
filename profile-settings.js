@@ -583,15 +583,19 @@
   }
 
 
+  function formatBackupSize(bytes) {
+    return bytes >= 1024 * 1024
+      ? uiText("{size} МБ", {size:new Intl.NumberFormat(interfaceLanguage,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}).format(bytes / (1024 * 1024))})
+      : uiText("{size} КБ", {size:new Intl.NumberFormat(interfaceLanguage,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(bytes / 1024)});
+  }
+
   function confirmBackupRestore(downloadInfo) {
     return new Promise(resolve => {
       const modal = document.createElement("dialog");
       modal.className = "kg-bk-confirm";
       modal.setAttribute("aria-labelledby", "kg-bk-confirm-title");
 
-      const size = downloadInfo.bytes >= 1024 * 1024
-        ? (downloadInfo.bytes / (1024 * 1024)).toFixed(2) + " МБ"
-        : (downloadInfo.bytes / 1024).toFixed(1) + " КБ";
+      const size = formatBackupSize(downloadInfo.bytes);
 
       modal.innerHTML = `
         <div class="kg-bk-confirm-content">
@@ -993,9 +997,7 @@
       try {
         const result = await window.KGBackupStorage.download();
 
-        const size = result.bytes >= 1024 * 1024
-          ? (result.bytes / (1024 * 1024)).toFixed(2) + " МБ"
-          : (result.bytes / 1024).toFixed(1) + " КБ";
+        const size = formatBackupSize(result.bytes);
 
         feedback.dataset.state = "success";
         feedback.textContent =
@@ -1057,9 +1059,7 @@
 
       } catch (error) {
         feedback.dataset.state = "error";
-        feedback.textContent =
-          uiText("Не удалось прочитать резервную копию.") +
-          " " + (error.message || "");
+        feedback.textContent = window.KGBackupStorage.importErrorMessage(error);
 
         console.error("Backup import failed:", error);
 

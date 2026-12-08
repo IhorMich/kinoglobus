@@ -11,9 +11,14 @@
     return {releases,trailers,includeCalendar,lead:leadOptions.includes(lead)?lead:0};
   };
 
-  function localReminder(date, lead=0) {
+  function releaseDate(date) {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
     const [year,month,day] = date.split("-").map(Number);
-    return +new Date(year,month-1,day,releaseHour,-lead);
+    const local = new Date(0);
+    local.setFullYear(year,month-1,day);
+    local.setHours(releaseHour,0,0,0);
+    return local.getFullYear() === year && local.getMonth() === month-1 && local.getDate() === day
+      ? local : null;
   }
 
   function events(item) {
@@ -21,14 +26,13 @@
     if (!options.releases) return [];
     const unique = new Map();
     for (const row of item.kind === "series" ? item.dates || [] : [item]) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date || "")) continue;
-      const starts = localReminder(row.date);
-      if (!Number.isFinite(starts) || starts <= Date.now()) continue;
+      const release = releaseDate(row.date);
+      if (!release || +release <= Date.now()) continue;
       const number = item.kind === "series" ? row.number : item.number;
       const season = item.kind === "series" ? row.season : item.season;
       const id = number ? `episode:${item.id}:${season}:${number}` : item.key;
       const episode = number ? uiText("Сезон {season} · Эпизод {episode}",{season,episode:number}) : "";
-      const at = localReminder(row.date,options.lead);
+      const at = release.setMinutes(-options.lead);
       unique.set(id, {id,date:row.date,title:item.title,body:episode || uiText("Премьера фильма"),at,lead:options.lead});
     }
     return [...unique.values()];

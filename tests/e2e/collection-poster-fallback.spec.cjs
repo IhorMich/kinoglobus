@@ -27,6 +27,11 @@ const implementation=extract(
   "function posterTile("
 );
 
+const countValue=extract(
+  "function catalogCountValue(t,meta){",
+  "function catalogCount(t,meta)"
+);
+
 const preview=extract(
   "function catalogPreview(t,meta) {",
   "function catalogProgress("
@@ -69,6 +74,7 @@ async ({page})=>{
       const TM={};
 
       ${implementation}
+      ${countValue}
       ${preview}
 
       window.testPoster=collectionPoster;

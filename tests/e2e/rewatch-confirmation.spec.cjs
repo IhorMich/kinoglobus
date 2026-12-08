@@ -115,6 +115,18 @@ test("FT-01.10.5 Real repeat viewing", async ({
     typeof window.KGViewingNote?.open === "function"
   );
 
+  // FT-06.13.5.2: application UI readiness before opening a dialog.
+  await expect(page.locator("#kg-launch-splash"))
+    .toHaveCount(0, {timeout: 15000});
+
+  await expect(page.locator("html"))
+    .not.toHaveClass(
+      /(?:^|\s)kg-launch-pending(?:\s|$)/,
+      {timeout: 15000}
+    );
+
+  console.log("FT061352_LAUNCH_READY: PASS");
+
   pass("Real confirmation handler available");
 
   const state = () => page.evaluate(id => {

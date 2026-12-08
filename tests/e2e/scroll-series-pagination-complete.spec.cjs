@@ -1,4 +1,111 @@
 
+async function preparePremieresPosition(button) {
+  await button.evaluate(async el => {
+    const rail = el.closest('[data-sh-feed="premieres"]');
+    if (!rail) throw new Error("Premieres rail missing");
+
+    function position() {
+      const current = document.querySelector(
+        '[data-sh-feed="premieres"]'
+      );
+      const rect = current.getBoundingClientRect();
+      const cards = [...current.querySelectorAll("[data-sh-card]")];
+      return {
+        rail: current,
+        rect,
+        cards
+      };
+    }
+
+    const samples = [];
+    for (let i=0; i<30; i++) {
+      await new Promise(resolve => setTimeout(resolve,100));
+      samples.push(rail.scrollLeft);
+      const tail = samples.slice(-6);
+      if (tail.length===6 &&
+          Math.max(...tail)-Math.min(...tail)<=1) break;
+    }
+
+    const tail = samples.slice(-6);
+    if (Math.max(...tail)-Math.min(...tail)>1) {
+      throw new Error("Premieres position unstable");
+    }
+
+    window.__movenPremieresPosition = null;
+
+    el.addEventListener("click", event => {
+      const current = position();
+      const anchor = current.cards.find(card => {
+        const rect = card.getBoundingClientRect();
+        return rect.right>current.rect.left &&
+               rect.left<current.rect.right;
+      });
+
+      const id = anchor?.getAttribute("data-sh-id");
+
+      function read() {
+        const now = position();
+        const card = now.cards.find(
+          item=>item.getAttribute("data-sh-id")===id
+        );
+        return {
+          x: now.rail.scrollLeft,
+          y: window.scrollY,
+          count: now.cards.length,
+          snap: getComputedStyle(now.rail).scrollSnapType,
+          anchor: card
+            ? card.getBoundingClientRect().left-now.rect.left
+            : null
+        };
+      }
+
+      window.__movenPremieresPosition = {
+        id,
+        before: read(),
+        trusted: event.isTrusted,
+        read
+      };
+    }, {capture:true,once:true});
+  });
+}
+
+async function verifyPremieresPosition(page, beforeCount, afterCount) {
+  const result = await page.evaluate(() => {
+    const probe = window.__movenPremieresPosition;
+    if (!probe) return null;
+    return {
+      id: probe.id,
+      trusted: probe.trusted,
+      before: probe.before,
+      after: probe.read()
+    };
+  });
+
+  expect(result).not.toBeNull();
+  expect(result.trusted).toBe(true);
+  expect(result.id).toBeTruthy();
+  expect(result.before.count).toBe(beforeCount);
+  expect(result.after.count).toBe(afterCount);
+  expect(result.before.anchor).not.toBeNull();
+  expect(result.after.anchor).not.toBeNull();
+
+  const dx = result.after.x-result.before.x;
+  const dy = result.after.y-result.before.y;
+  const anchorDelta = result.after.anchor-result.before.anchor;
+
+  console.log("FT1103_POSITION:", JSON.stringify({
+    ...result, dx, dy, anchorDelta
+  }));
+
+  expect(Math.abs(dx)).toBeLessThanOrEqual(1);
+  expect(Math.abs(dy)).toBeLessThanOrEqual(1);
+  expect(Math.abs(anchorDelta)).toBeLessThanOrEqual(1);
+
+  console.log("PASS: FT1103 stable premieres position",
+    beforeCount, afterCount);
+}
+
+
 async function scrollSnapshot(button) {
   return button.evaluate(el => {
     const rails = [];
@@ -321,8 +428,17 @@ test("FT-02.10 scroll diagnostic complete TV pagination", async ({
     await expect(more).toBeEnabled();
 
     await observeScroll(more);
+    if (kind === "premieres") {
+      await preparePremieresPosition(more);
+    }
     await more.click();
+    if (kind === "premieres") {
+      await expect(cards).toHaveCount(12,{timeout:30000});
+    }
     await reportScroll(page);
+    if (kind === "premieres") {
+      await verifyPremieresPosition(page,6,12);
+    }
 
     await expect(cards).toHaveCount(12,{
       timeout:30000
@@ -339,8 +455,17 @@ test("FT-02.10 scroll diagnostic complete TV pagination", async ({
     await expect(more).toBeEnabled();
 
     await observeScroll(more);
+    if (kind === "premieres") {
+      await preparePremieresPosition(more);
+    }
     await more.click();
+    if (kind === "premieres") {
+      await expect(cards).toHaveCount(17,{timeout:30000});
+    }
     await reportScroll(page);
+    if (kind === "premieres") {
+      await verifyPremieresPosition(page,12,17);
+    }
 
     await expect(cards).toHaveCount(17,{
       timeout:30000

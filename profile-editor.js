@@ -310,7 +310,7 @@
 <h3 class="font-headline-sm text-headline-sm text-on-surface">Личные данные</h3>
 </div>
 <div class="flex flex-col gap-1.5">
-<label for="kg-edit-name" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Имя</label>
+<label for="kg-edit-name" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">${uiText("Имя")}</label>
 <div class="relative flex items-center">
 <input class="w-full bg-surface-container-low text-on-surface px-space-md py-3 rounded-lg font-body-md text-body-md focus:bg-surface-container-highest focus:outline-none focus:ring-0 shadow-inner" type="text" id="kg-edit-name" name="displayName" maxlength="40" required/>
 <span class="material-symbols-outlined absolute right-space-md text-on-surface-variant text-[20px]">edit</span>
@@ -336,7 +336,7 @@
 <input type="search" id="kg-edit-country-search" placeholder="Поиск страны" autocomplete="off"/>
 </div>
 <div class="flex flex-col gap-1.5">
-<label for="kg-edit-city" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Город</label>
+<label for="kg-edit-city" class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">${uiText("Город")}</label>
 <div class="flex items-center bg-surface-container-low rounded-lg px-space-md py-3 shadow-inner">
 <span class="material-symbols-outlined text-primary text-[20px] mr-2">public</span>
 <input class="w-full bg-transparent text-on-surface font-body-md text-body-md focus:outline-none" type="text" id="kg-edit-city" name="city" maxlength="80"/>
@@ -459,10 +459,10 @@
   const statusBlock = document.createElement("div");
   statusBlock.className = "flex flex-col gap-1.5";
   statusBlock.innerHTML = `
-    <label for="kg-edit-status" class="font-label-sm text-on-surface-variant">Статус</label>
+    <label for="kg-edit-status" class="font-label-sm text-on-surface-variant">${uiText("Статус")}</label>
     <textarea id="kg-edit-status" name="status" maxlength="140" rows="2"
       class="w-full bg-surface-container-low text-on-surface px-space-md py-3 rounded-lg"
-      placeholder="Добавить статус"></textarea>`;
+      placeholder="${uiText("Добавить статус").replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;")}"></textarea>`;
   bioField.parentElement.before(statusBlock);
 
   const fields = form.elements;
@@ -555,6 +555,7 @@
   let busy = false;
   let toastTimer;
   let panelClosing = false;
+  let panelTouchStart = null;
   let leaveEditor;
 
   function updatePreview() {
@@ -629,6 +630,7 @@
   function closePanel(next) {
     if (panelClosing || !panel.open) return;
     panelClosing = true;
+    panelTouchStart = null;
     panel.dataset.closing = "";
     setTimeout(() => {
       panel.close();
@@ -725,10 +727,19 @@
     event.preventDefault();
     closePanel();
   });
-  panel.addEventListener("touchstart",event => { panel.startY = event.touches[0].clientY; },{passive:true});
-  panel.addEventListener("touchend",event => {
-    if (event.changedTouches[0].clientY - panel.startY > 60) closePanel();
-  },{passive:true});
+  panel.addEventListener("touchstart", event => {
+    panelTouchStart = event.touches.length === 1 ? event.touches[0] : null;
+  }, {passive:true});
+  panel.addEventListener("touchcancel", () => { panelTouchStart = null; }, {passive:true});
+  panel.addEventListener("touchend", event => {
+    const start = panelTouchStart;
+    panelTouchStart = null;
+    const end = event.changedTouches[0];
+    if (!start || !end || event.touches.length || start.identifier !== end.identifier) return;
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    if (dy > 60 && dy > Math.abs(dx)) closePanel();
+  }, {passive:true});
   panel.addEventListener("input", event => event.target.setCustomValidity?.(""));
   panel.addEventListener("submit",event => {
     event.preventDefault();

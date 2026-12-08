@@ -67,6 +67,11 @@
 .kgs-status { display: grid; gap: 5px; margin: 12px 0; padding: 14px 12px; border-radius: 11px; background: var(--search-panel); }
 .kgs-status h2 { margin: 0; font: 600 20px/1.18 var(--kg-font-heading); }
 .kgs-status p,.kgs-voice-status { margin: 0; font: 13px/1.4 var(--kg-font-interface); color: var(--search-muted); }
+[data-kgs-retry] {
+  justify-self: start; margin-top: 6px; min-height: 44px; padding-inline: 14px; border-radius: 9px;
+  color: var(--search-on-selected); background: var(--search-selected);
+  font: 600 13px/1.4 var(--kg-font-interface);
+}
 .kgs-results-heading,.kgs-history > header {
   display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
   margin-bottom: 10px;

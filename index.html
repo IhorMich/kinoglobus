@@ -18,7 +18,7 @@ html.kg-launch-pending body>:not(#kg-launch-splash){visibility:hidden!important;
 <meta name="theme-color" content="#0c0d12">
 <meta name="application-name" content="Moven: Explore">
 <meta name="description" content="Explore the world of cinema">
-<link rel="stylesheet" href="app-theme.css?v=99">
+<link rel="stylesheet" href="app-theme.css?v=100">
 <link rel="stylesheet" href="global-search.css?v=3">
 <link rel="stylesheet" href="series-hub.css?v=8">
 <link rel="stylesheet" href="series-calendar.css?v=2">
@@ -27,7 +27,7 @@ html.kg-launch-pending body>:not(#kg-launch-splash){visibility:hidden!important;
 <link rel="stylesheet" href="episode-page.css?v=4">
 <link rel="stylesheet" href="release-follow.css?v=5">
 <link rel="stylesheet" href="release-settings.css?v=4">
-<link rel="stylesheet" href="personal-calendar.css?v=4">
+<link rel="stylesheet" href="personal-calendar.css?v=5">
 <link rel="stylesheet" href="profile-dashboard.css?v=14">
 <link rel="stylesheet" href="bookmarks-page.css?v=7">
 <link rel="stylesheet" href="viewing-history-page.css?v=7">
@@ -53,8 +53,8 @@ try {
 } catch (_) {}
 </script>
 <script src="steel-motion.js?v=4" defer></script>
-<script src="interface-en.js?v=132"></script>
-<script src="interface-i18n.js?v=2"></script>
+<script src="interface-en.js?v=147"></script>
+<script src="interface-i18n.js?v=3"></script>
 <script src="catalog-safety.js?v=4"></script>
 <script>
 function readPaletteColor(token, asNumber = false) {
@@ -2068,6 +2068,7 @@ async function kgToggleBookmark(id, film) {
     ids=kgBookmarkIds();
     if(!ids.includes(id))return false;
   }
+  const previousMetadata = localStorage.getItem("kgBookmarkFilms");
   const details = store.get("kgBookmarkFilms",{}) || {};
   if (enabled) {
     details[id] = {id,savedAt:new Date().toISOString()};
@@ -2079,8 +2080,14 @@ async function kgToggleBookmark(id, film) {
       runtime:Number(film.runtime)||0,vote_average:film.vote_average ?? film.score
     });
   } else delete details[id];
-  store.set("kgBookmarkFilms",details);
-  store.set("kgBookmarks",enabled ? [...ids,id] : ids.filter(bookmark => bookmark !== id));
+  localStorage.setItem("kgBookmarkFilms",JSON.stringify(details));
+  try {
+    localStorage.setItem("kgBookmarks",JSON.stringify(enabled ? [...ids,id] : ids.filter(bookmark => bookmark !== id)));
+  } catch (error) {
+    if (previousMetadata === null) localStorage.removeItem("kgBookmarkFilms");
+    else localStorage.setItem("kgBookmarkFilms",previousMetadata);
+    throw error;
+  }
   document.querySelectorAll(`[data-kg-bookmark="${id}"]`).forEach(button => paintBookmarkButton(button,enabled));
   document.dispatchEvent(new CustomEvent("kg-bookmark-change",{detail:{id,enabled}}));
   return enabled;
@@ -2131,10 +2138,32 @@ document.addEventListener("click",async event => {
   if (!button) return;
   event.preventDefault();
   event.stopPropagation();
-  const film = JSON.parse(decodeURIComponent(button.dataset.kgBookmarkFilm));
+  const existing = button.nextElementSibling;
+  const previousError = existing?.hasAttribute("data-kg-bookmark-error") ? existing : null;
+  const removing = button.getAttribute("aria-pressed") === "true";
+  let stillBookmarked;
   button.disabled=true;
-  try {await kgToggleBookmark(button.dataset.kgBookmark,film);}
-  finally {if(button.isConnected)button.disabled=false;}
+  try {
+    const film = JSON.parse(decodeURIComponent(button.dataset.kgBookmarkFilm));
+    stillBookmarked=await kgToggleBookmark(button.dataset.kgBookmark,film);
+    previousError?.remove();
+  } catch {
+    stillBookmarked=kgIsBookmarked(button.dataset.kgBookmark);
+    if(!button.isConnected)return;
+    const message = previousError || document.createElement("span");
+    if(!previousError){
+      message.dataset.kgBookmarkError="";
+      message.className="text-feedback-error";
+      message.setAttribute("role","status");
+      button.after(message);
+    }
+    message.textContent=uiText("Не удалось обновить закладки. Попробуйте ещё раз.");
+  } finally {
+    if(button.isConnected) {
+      button.disabled=false;
+      if(removing && stillBookmarked) button.focus({preventScroll:true});
+    }
+  }
 },true);
 const savedFilmLanguage = store.get("kgFilmLanguage", "auto");
 const filmLanguagePreference = ["ru", "en", "original"].includes(savedFilmLanguage) ? savedFilmLanguage : "auto";
@@ -2142,8 +2171,28 @@ const filmLanguage = filmLanguagePreference === "auto" ? interfaceLanguage : fil
 const filmLocale = filmLanguage === "en" ? "en-US" : "ru-RU";
 
 function localizeFilmListItem(film) {
+  if (
+    filmLanguage === "en" &&
+    film._kgEnglishTitle &&
+    film.title === film._kgRussianTitle
+  ) {
+    return {...film, title:film._kgEnglishTitle};
+  }
   if (!film.original_title || (filmLanguage !== "original" && filmLanguage !== film.original_language)) return film;
   return {...film, title:film.original_title};
+}
+
+function editorialMovieTitle(film, {text, lang}) {
+  const missingEnglish = filmLanguage === "en" && film._kgEnglishTitle && lang !== "en" &&
+    (lang || text === film._kgRussianTitle || text === film.original_title);
+  return !text || missingEnglish ? localizeFilmListItem(film).title : text;
+}
+
+function editorialMovieOverview(film, {text="", lang=""} = {}) {
+  if (filmLanguage === "en" && film._kgEnglishOverview && (!text || (lang && lang !== "en"))) {
+    return film._kgEnglishOverview;
+  }
+  return text || film.overview;
 }
 
 function filmTextLanguage(film) {
@@ -2237,6 +2286,7 @@ if (Array.isArray(savedCategories) && sel.size !== savedCategories.length) store
 $("chips").innerHTML=`<button class="chip" data-k="any">🌐 Любой жанр</button>`
  +Object.entries(GENRES).filter(([k])=>k).map(([k,v])=>`<button class="chip" data-k="${k}">${v}</button>`).join("")
  +`<button class="chip" data-k="worst">📉 Худшие из худших</button>`;
+localizeInterfaceMarkup($("chips"));
 function paintChips(){
   const top=quickSearchMode==="top1";
   const anyGenre=[...sel].some(k=>!NOGENRE.includes(k));
@@ -2246,7 +2296,7 @@ function paintChips(){
   $("rmin").disabled=sel.has("worst");
   if($("rmax")) $("rmax").disabled=sel.has("worst");
   const names=[...sel].map(k=>k==="worst"?uiText("худшие"):uiText(discoveryGenres()[k]||"")).filter(Boolean);
-  if($("filterSum")) $("filterSum").textContent=names.length?"Категории · "+names.slice(0,3).join(", ")+(names.length>3?"…":""):"Категории";
+  if($("filterSum")) $("filterSum").textContent=names.length?uiText("Категории")+" · "+names.slice(0,3).map(name=>uiText(name)).join(", ")+(names.length>3?"…":""):uiText("Категории");
   if($("extraSum")) paintExtraSum();
 }
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.dataset.k;
@@ -2256,12 +2306,12 @@ $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.
  store.set("cats",[...sel]);paintChips();};
 paintChips();
 
-$("themes").innerHTML=THEMES.map(t=>`<button type="button" class="chip" data-t="${t.id}">${t.name}</button>`).join("");
+$("themes").innerHTML=THEMES.map(t=>`<button type="button" class="chip" data-t="${t.id}">${uiText(t.name)}</button>`).join("");
 function paintThemes(){
   document.querySelectorAll("#themes .chip").forEach(b=>{
     b.setAttribute("aria-pressed", b.dataset.t===themeId);});
   const t=THEMES.find(x=>x.id===themeId);
-  $("themeSum").textContent=t?"Тематические подборки · "+uiText(t.name):"Тематические подборки";
+  $("themeSum").textContent=t?uiText("Тематические подборки")+" · "+uiText(t.name):uiText("Тематические подборки");
 }
 const HINTS=["surpriseNote","yearNote","themeNote","topNote","oscarNote"];
 function showHint(id){HINTS.forEach(h=>{const n=$(h);if(n)n.hidden=h!==id;});}
@@ -2275,7 +2325,7 @@ function paintExtraSum(){
   else if(to) bits.push(uiText("до {limit}", {limit: to}));
   if($("rmin").value&&!$("rmin").disabled) bits.push(uiText("от {rating}", {rating: $("rmin").value}));
   if($("rmax").value&&!$("rmax").disabled) bits.push(uiText("до {limit}", {limit: $("rmax").value}));
-  $("extraSum").textContent=bits.length?"Год и оценка · "+bits.join(", "):"Год и оценка";
+  $("extraSum").textContent=bits.length?uiText("Год и оценка")+" · "+bits.join(", "):uiText("Год и оценка");
 }
 $("themes").onclick=e=>{
   const b=e.target.closest(".chip");if(!b)return;
@@ -2322,9 +2372,9 @@ function selectQuickSearch(mode, toggle = true) {
 function goLabel(){
   if (quickSearchMode) return uiText("Исследовать");
   if(countryFilters.size) return uiText("Найти фильм");
-  if(playMode==="surprise") return "🎲 Удиви меня";
+  if(playMode==="surprise") return "🎲 "+uiText("Удиви меня");
   const t=THEMES.find(x=>x.id===themeId);
-  return t?"🎲 "+t.name:uiText("Исследовать");
+  return t?"🎲 "+uiText(t.name):uiText("Исследовать");
 }
 function paintGo(){ if(!$("go").disabled) $("go").textContent=goLabel(); }
 function applyMode(preserveQuick = false){
@@ -2445,7 +2495,7 @@ const closeJ=()=>jd.close?jd.close():jd.removeAttribute("open");
 $("jclose").onclick=closeJ;
 jd.addEventListener("click",e=>{if(e.target===jd)closeJ();});
 
-function filmLabel(){$("filmTog").textContent=filmSpin?"Вкл":"Выкл";}
+function filmLabel(){$("filmTog").textContent=uiText(filmSpin?"Вкл":"Выкл");}
 $("filmTog").onclick=()=>{filmSpin=!filmSpin;store.set("filmSpin",filmSpin);filmLabel();};
 filmLabel();
 function setAppTheme(value) {
@@ -2467,6 +2517,11 @@ window.KGResetSettings = () => {
   window.KGLegalWatch?.setRegion("auto");
   store.set("kgFilmLanguage", "auto");
   setAppTheme(DEFAULT_APP_THEME);
+  if (window.KGGlobeGraphics) {
+    window.KGGlobeGraphics.setQuality("maximum");
+  } else {
+    try { localStorage.setItem("kgGlobeQuality", "maximum"); } catch {}
+  }
   sel.clear();
   store.set("cats",[]);
   countryFilters.clear();
@@ -2501,6 +2556,7 @@ window.KGResetSettings = () => {
   surprise = "light";
   store.set("surprise",surprise);
   $("modeFilters").click();
+  window.dispatchEvent(new Event("kg:settings-reset"));
   if (filmLanguagePreference !== "auto" || interfaceLanguage !== "ru") location.reload();
 };
 $("resetSettings").onclick = window.KGResetSettings;
@@ -2564,8 +2620,8 @@ function updHist(){
 }
 showKeyUi();updHist();
 
-$("saveKey").onclick=()=>{const v=$("key").value.trim(); if(!v)return; apiKey=v; store.set("tmdbKey",v); showKeyUi();};
-$("changeKey").onclick=()=>{apiKey="";store.set("tmdbKey","");showKeyUi();closeSettings();};
+$("saveKey").onclick=()=>{const v=$("key").value.trim(); if(!v)return; setTmdbKey(v); showKeyUi();};
+$("changeKey").onclick=()=>{setTmdbKey("");showKeyUi();closeSettings();};
 $("resetHist").onclick=()=>{if(window.KGClearWatchHistory)window.KGClearWatchHistory();else{seen=new Set();store.set("seen",[]);watched=[];store.set("watched",watched);visited={};lastCC="";store.set("visited",visited);store.set("lastCC","");if(window.KGRefreshWatchedMap)window.KGRefreshWatchedMap();if(window.KGResetWatchedButton)window.KGResetWatchedButton();}updHist();};
 
 async function api(params,options={}){
@@ -2609,12 +2665,10 @@ async function requestTmdb(endpoint, params, options={}) {
       }
     );
 
-    if (r.status === 401) {
-      throw new Error("Ключ не подошёл. Проверьте его и введите заново.");
-    }
-
     if (!r.ok) {
-      const error = new Error("TMDB недоступен, попробуйте ещё раз.");
+      const error = new Error(r.status === 401
+        ? "Ключ не подошёл. Проверьте его и введите заново."
+        : "TMDB недоступен, попробуйте ещё раз.");
       error.status = r.status;
       throw error;
     }
@@ -2627,7 +2681,9 @@ async function requestTmdb(endpoint, params, options={}) {
     }
 
     if (timedOut && error.name === "AbortError") {
-      throw new Error("TMDB отвечает слишком долго. Повторите поиск.");
+      const timeoutError = new Error("TMDB отвечает слишком долго. Повторите поиск.");
+      timeoutError.code = "TMDB_TIMEOUT";
+      throw timeoutError;
     }
 
     throw error;
@@ -3305,7 +3361,7 @@ function preview() {
 function buzz(p){if(fx&&navigator.vibrate){try{navigator.vibrate(p)}catch(e){}}}
 function fxLabel() {
   const button = $("fx");
-  if (button) button.textContent = fx ? "Вкл" : "Выкл";
+  if (button) button.textContent = uiText(fx ? "Вкл" : "Выкл");
 }
 function toggleVibration() {
   fx = !fx;
@@ -3402,13 +3458,14 @@ async function trailerFor(film){
   const id=film.id;
   try { await filmDetails(id); } catch { return null; }
   if(id in vcache) return vcache[id];
+  let videoLoadFailed=false;
   const loadVideos=async langs=>{
     try{
       const r=await movieCatalog.request(`https://api.themoviedb.org/3/movie/${id}/videos?`+new URLSearchParams({
         api_key:apiKey, include_video_language:langs}),{cache:"no-store"});
       if(!r.ok)throw new Error(`TMDB videos: ${r.status}`);
       return (await r.json()).results||[];
-    }catch(e){console.warn("[Moven: Explore] Не удалось загрузить список видео TMDB:",e);return [];}
+    }catch(e){videoLoadFailed=true;console.warn("[Moven: Explore] Не удалось загрузить список видео TMDB:",e);return [];}
   };
   const score=v=>{
     if (v.official !== true || !movieCatalog.allowsTrailer(v)) return 99;
@@ -3429,6 +3486,7 @@ async function trailerFor(film){
   const alternatives=[...unique.values()].slice(0,8).map(v=>({
     site:v.site,key:v.key,name:v.name||"",type:v.type||"",language:v.iso_639_1||"",official:!!v.official
   }));
+  if(!alternatives.length&&videoLoadFailed)return null;
   return vcache[id]=alternatives.length?{...alternatives[0],alternatives}:null;
 }
 let tKey=null;
@@ -3753,20 +3811,26 @@ function fmtRuntime(m){
 const moneyFmt=new Intl.NumberFormat(interfaceLanguage,{style:"currency",currency:"USD",maximumFractionDigits:0});
 function money(n){return n?moneyFmt.format(n):"—";}
 const filmSynopsis = text => String(text || "").trim();
-function selectFilmPoster(movie) {
-  const posters = movie.images?.posters || [];
-  const language = filmTextLanguage(movie);
-  const matching = posters.find(image => image.iso_639_1 === language && image.file_path);
-  if (matching) return {path: matching.file_path, showTitle: false};
+const filmImagePath = path => typeof path === "string" && /^\/[a-z0-9_.-]+$/i.test(path) ? path : "";
 
-  const neutral = posters.find(image => image.iso_639_1 == null && image.file_path);
-  return {path: neutral?.file_path || movie.poster_path || movie.backdrop_path || "", showTitle: true};
+function matchingFilmPoster(posters, language) {
+  if (!language || !Array.isArray(posters)) return "";
+  return posters.find(image => image?.iso_639_1 === language && filmImagePath(image.file_path))?.file_path || "";
+}
+
+function selectFilmPoster(movie) {
+  const posters = Array.isArray(movie.images?.posters) ? movie.images.posters : [];
+  const matching = matchingFilmPoster(posters, filmTextLanguage(movie));
+  if (matching) return {path: matching, showTitle: false};
+
+  const neutral = posters.find(image => image?.iso_639_1 == null && filmImagePath(image?.file_path));
+  return {path: neutral?.file_path || filmImagePath(movie.poster_path) || filmImagePath(movie.backdrop_path), showTitle: true};
 }
 
 function filmPosterMarkup(film, size = "w342") {
   // Before the localised poster is available, use a still and the selected title.
   const poster = film.localizedPoster || {path: film.backdrop_path, showTitle: true};
-  const path = /^\/[a-z0-9_.-]+$/i.test(poster.path || "") ? poster.path : "";
+  const path = filmImagePath(poster.path);
   const title = film.title || film.original_title || uiText("Фильм");
   const escape = value => String(value).replace(/[&<>"']/g, char =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]
@@ -3781,8 +3845,17 @@ function filmPosterMarkup(film, size = "w342") {
   return image + caption;
 }
 
-const detailCache={};
+let detailCache=new Map();
 const detailInflight=new Map();
+
+function setTmdbKey(value) {
+  if (apiKey !== value) {
+    detailCache = new Map();
+    detailInflight.clear();
+  }
+  apiKey = value;
+  store.set("tmdbKey", value);
+}
 // Stills, posters and logos from the images block that filmDetails already requests. Language-free stills go first.
 function galleryFrom(images){
   const pick=(rows,limit,textFree)=>{
@@ -3794,7 +3867,8 @@ function galleryFrom(images){
   return {backdrops:pick(src.backdrops,24,true),posters:pick(src.posters,16,false),logos:pick(src.logos,12,false)};
 }
 async function filmDetails(id){
-  if(id in detailCache) return detailCache[id];
+  const cache=detailCache;
+  if(cache.has(id)) return cache.get(id);
 
   const key=JSON.stringify([
     String(apiKey||""),
@@ -3806,7 +3880,7 @@ async function filmDetails(id){
     return detailInflight.get(key);
   }
 
-  const pending=loadFilmDetails(id);
+  const pending=loadFilmDetails(id,cache);
   detailInflight.set(key,pending);
 
   try{
@@ -3818,14 +3892,18 @@ async function filmDetails(id){
   }
 }
 
-async function loadFilmDetails(id){
+async function loadFilmDetails(id,cache){
   const r=await movieCatalog.request("https://api.themoviedb.org/3/movie/"+id+"?"+new URLSearchParams({
     api_key:apiKey, language:filmLocale, append_to_response:"credits,translations,release_dates,images"+(window.KGSeries?.isSeriesId(id)?",aggregate_credits":""),
     include_image_language:"ru,en,null"}),{cache:"no-store"});
-  if(!r.ok) throw new Error("details");
+  if(!r.ok){
+    const error=new Error("details");
+    error.status=r.status;
+    throw error;
+  }
   const j=await r.json();
 
-  if (!window.KGSeries?.isSeriesId(id)) {
+  if (cache === detailCache && !window.KGSeries?.isSeriesId(id)) {
     window.KGHomeMetadata?.rememberFranchise(id, j);
   }
 
@@ -3847,29 +3925,48 @@ async function loadFilmDetails(id){
   const castRows=(aggregate.length
     ?aggregate.slice().sort((a,b)=>(a.order??999)-(b.order??999)).map(c=>({id:c.id,name:c.name,role:(c.roles&&c.roles[0]&&c.roles[0].character)||"",photo:c.profile_path||"",eps:c.total_episode_count||0}))
     :(j.credits&&j.credits.cast||[]).map(c=>({id:c.id,name:c.name,role:c.character||"",photo:c.profile_path||""}))).slice(0,60);
-  return detailCache[id]={...(window.KGSeries?.isSeriesId(id)?{seasons:j.seasons||[],number_of_seasons:j.number_of_seasons,number_of_episodes:j.number_of_episodes,created_by:j.created_by||[],first_air_date:j.first_air_date,last_air_date:j.last_air_date,next_episode_to_air:j.next_episode_to_air,status:j.status,in_production:j.in_production,networks:j.networks||[]}:{}),adult:j.adult,backdrop_path:j.backdrop_path, cert,runtime:j.runtime||0,producers,dirs,dirsFull:dirsFull.map(d=>({...d,photo:(crew.find(c=>c.id===d.id)||{}).profile_path||""})),writers:writers.slice(0,3),cast,castFull:castRows.slice(0,10),castAll:castRows,gallery:galleryFrom(j.images),genres,budget:j.budget||0,revenue:j.revenue||0,
-    title:selectMovieText(j, "title").text, localizedPoster:selectFilmPoster(j), posterPath:j.poster_path || "",
+  const productionCountries=(j.production_countries||[]).map(c=>c.iso_3166_1).filter(Boolean);
+  const countries=window.KGSeries?.isSeriesId(id)&&!productionCountries.length
+    ?(j.origin_country||[]).filter(Boolean):productionCountries;
+  const {text:title, lang:titleLang}=selectMovieText(j,"title");
+  let localizedPoster=selectFilmPoster(j);
+  let retryPoster=false;
+  const originalLanguage=j.original_language;
+  // The appended images only include RU, EN and language-free artwork.
+  if(filmLanguage==="original" && localizedPoster.showTitle &&
+    /^[a-z]{2}$/.test(originalLanguage||"") && !["ru","en"].includes(originalLanguage)){
+    try{
+      const artworkPath=window.KGSeries?.isSeriesId(id)?`tv/${window.KGSeries.rawId(id)}/images`:`movie/${id}/images`;
+      const artwork=await requestTmdb(artworkPath,{language:originalLanguage});
+      const path=matchingFilmPoster(artwork.posters,originalLanguage);
+      if(path)localizedPoster={path,showTitle:false};
+    }catch{
+      retryPoster=true;
+    }
+  }
+  const details={...(window.KGSeries?.isSeriesId(id)?{seasons:j.seasons||[],number_of_seasons:j.number_of_seasons,number_of_episodes:j.number_of_episodes,created_by:j.created_by||[],first_air_date:j.first_air_date,last_air_date:j.last_air_date,next_episode_to_air:j.next_episode_to_air,status:j.status,in_production:j.in_production,networks:j.networks||[]}:{}),adult:j.adult,backdrop_path:j.backdrop_path, cert,runtime:j.runtime||0,producers,dirs,dirsFull:dirsFull.map(d=>({...d,photo:(crew.find(c=>c.id===d.id)||{}).profile_path||""})),writers:writers.slice(0,3),cast,castFull:castRows.slice(0,10),castAll:castRows,gallery:galleryFrom(j.images),genres,budget:j.budget||0,revenue:j.revenue||0,
+    title,titleLang, localizedPoster, posterPath:j.poster_path || "",
     tagline:tg.text,taglineLang:tg.lang,overview:ov.text,overviewLang:ov.lang,
     release:j.release_date||"",originalTitle:j.original_title||"",originalLang:j.original_language||"",
     companies:(j.production_companies||[]).map(c=>c.name).filter(Boolean).slice(0,3),
-    countries:(j.production_countries||[]).map(c=>c.iso_3166_1).filter(Boolean),
+    countries,
     votes:j.vote_count||0,average:j.vote_average||0};
+  if(!retryPoster&&cache===detailCache)cache.set(id,details);
+  return details;
 }
 function genreLine(film){
   const fromIds=(film.genre_ids||[]).map(id=>(window.KGSeries?.isSeriesId(film.id)?window.KGSeries.genreLabels:GENRES)[id]).filter(Boolean);
   return fromIds.slice(0,4).join(", ");
 }
-const voteFmt=new Intl.NumberFormat("ru-RU");
-function votesWord(n){
-  const m=n%100, k=n%10;
-  if(m>10&&m<20) return "оценок";
-  if(k===1) return "оценка";
-  if(k>1&&k<5) return "оценки";
-  return "оценок";
-}
 function paintRating(votes,average){
-  if(!votes){$("rating").textContent="Нет оценки";return;}
-  $("rating").textContent="★ "+Number(average).toFixed(1)+` · ${voteFmt.format(votes)} ${votesWord(votes)}`;
+  if(!votes){$("rating").textContent=uiText("Нет оценки");return;}
+  $("rating").textContent=uiCountText(
+    votes,
+    "★ {rating} · {count} оценка",
+    "★ {rating} · {count} оценки",
+    "★ {rating} · {count} оценок",
+    {rating:interfaceRatingFormat.format(average)}
+  );
 }
 function paintCrew(film){
   const year=(film.release_date||"").slice(0,4);
@@ -3947,13 +4044,11 @@ async function topOfCountry(cc,q){
   if(window.KGSeries?.active)base=window.KGSeriesDiscovery.topParams(base);
   if(span.exact)base.primary_release_year=span.exact;
   const series=!!window.KGSeries?.active,floor=Number(base['vote_average.gte'])||0,ceil=scoreCeil({...q,worst:false});
-  try{
-    const result=await window.KGExactTop.search({params:base,cacheKey:JSON.stringify(['top-exact-v1',series?'tv':'movie',filmLocale,cc,base]),
-      fetchPage:(params,options)=>series?window.KGSeries.discover(params,options):api(params,options),allows:movieCatalog.allows,
-      matches:f=>{const year=(f.release_date||'').slice(0,4);return fromCountry(f,cc)&&(!span.from||year&&year>=span.from)&&(!span.to||year&&year<=span.to)&&(!floor||Number(f.vote_average)>=floor)&&(!ceil||Number(f.vote_average)<=ceil);}
-    });
-    return result?tagPool({...result,total:result.checked,top1:true,exactYear:span.exact,yearSpan:span.span,byRating:true,scoreMin:floor||''},q):null;
-  }catch(error){if(error.code?.startsWith('TOP_'))throw new Error(uiText('Не удалось подтвердить первое место. Каталог изменился или проверка не завершена. Повторите поиск.'));throw error;}
+  const result=await window.KGExactTop.search({params:base,cacheKey:JSON.stringify(['top-exact-v1',series?'tv':'movie',filmLocale,cc,base]),
+    fetchPage:(params,options)=>series?window.KGSeries.discover(params,options):api(params,options),allows:movieCatalog.allows,
+    matches:f=>{const year=(f.release_date||'').slice(0,4);return fromCountry(f,cc)&&(!span.from||year&&year>=span.from)&&(!span.to||year&&year<=span.to)&&(!floor||Number(f.vote_average)>=floor)&&(!ceil||Number(f.vote_average)<=ceil);}
+  });
+  return result?tagPool({...result,total:result.checked,top1:true,exactYear:span.exact,yearSpan:span.span,byRating:true,scoreMin:floor||''},q):null;
 }
 async function presentFilmSearchResult(cc, pool, film, frameOnly, themedCountries = []) {
   await filmDetails(film.id);
@@ -3965,10 +4060,22 @@ async function presentFilmSearchResult(cc, pool, film, frameOnly, themedCountrie
   show(cc, pool, film);
 }
 
+function tmdbRequestErrorText(errors, fallback="TMDB недоступен, попробуйте ещё раз."){
+  if(errors.some(error=>error?.status===429))return uiText("Превышен лимит запросов TMDB. Попробуйте немного позже.");
+  if(errors.some(error=>error?.status===401))return uiText("Ключ не подошёл. Проверьте его и введите заново.");
+  if(errors.some(error=>error?.code==="TMDB_TIMEOUT"))return uiText("TMDB отвечает слишком долго. Повторите поиск.");
+  if(errors.some(error=>error?.name==="TypeError"))return uiText("Ошибка соединения с TMDB. Проверьте интернет и повторите поиск.");
+  if(errors.some(error=>error?.name==="SyntaxError"))return uiText("Не удалось получить корректные данные TMDB. Повторите поиск.");
+  if(errors.some(error=>typeof error?.code==="string"&&error.code.startsWith("TOP_"))){
+    return uiText("Не удалось подтвердить первое место. Каталог изменился или проверка не завершена. Повторите поиск.");
+  }
+  return uiText(fallback);
+}
+
 async function spinTop(){
   if ($("go").disabled) return;
   $("err").textContent="";
-  if(!apiKey){showKeyUi();$("err").textContent="Сначала введите ключ TMDB.";return;}
+  if(!apiKey){showKeyUi();$("err").textContent=uiText("Сначала введите ключ TMDB.");return;}
   store.set("year",$("year").value);store.set("yearTo",$("yearTo").value);
   audio();
   const q = topQuery();
@@ -4009,10 +4116,10 @@ async function spinTop(){
       }
     }
     if(firstError)throw firstError;
-    $("err").textContent=q.y||q.yto
+    $("err").textContent=uiText(q.y||q.yto
       ?"За этот период подходящий фильм не нашёлся. Попробуйте другие годы или сбросьте историю."
-      :"Лучший фильм не нашёлся. Смягчите фильтры или сбросьте историю.";
-  }catch(e){$("err").textContent=e.message}
+      :"Лучший фильм не нашёлся. Смягчите фильтры или сбросьте историю.");
+  }catch(error){$("err").textContent=tmdbRequestErrorText([error]);}
   finally{if (!frameOnly) reelAbort();unlockSpin();}
 }
 
@@ -4023,8 +4130,11 @@ async function oscarFilms(){
   const loadPage=async page=>{
     const q=new URLSearchParams({api_key:apiKey,language:filmLocale,page:String(page)});
     const r=await movieCatalog.request("https://api.themoviedb.org/3/list/"+OSCAR_LIST+"?"+q);
-    if(r.status===401) throw new Error("Ключ не подошёл. Проверьте его и введите заново.");
-    if(!r.ok) throw new Error("Список лауреатов недоступен, попробуйте ещё раз.");
+    if(!r.ok){
+      const error=new Error(r.status===401?"Ключ не подошёл. Проверьте его и введите заново.":"Список лауреатов недоступен, попробуйте ещё раз.");
+      error.status=r.status;
+      throw error;
+    }
     return r.json();
   };
   const first=await loadPage(1),totalPages=Math.min(first.total_pages||1,8),all=[];
@@ -4056,7 +4166,11 @@ async function oscarFilms(){
   for (const result of recent) {
     if (result.status === "fulfilled") films.set(Number(result.value.id), result.value);
   }
-  if (!films.size) throw new Error("Список лауреатов пуст.");
+  if (!films.size) {
+    const error = new Error("Список лауреатов пуст.");
+    error.code = "OSCAR_LIST_EMPTY";
+    throw error;
+  }
   const localized = [...films.values()].map(localizeFilmListItem);
   if (recent.every(result => result.status === "fulfilled")) oscarCache = localized;
   return localized;
@@ -4086,13 +4200,13 @@ async function spinOscar(){
   if(window.KGSeries?.active)return window.KGSeriesDiscovery.spinEmmy();
   if ($("go").disabled) return;
   $("err").textContent="";
-  if(!apiKey){showKeyUi();$("err").textContent="Сначала введите ключ TMDB.";return;}
+  if(!apiKey){showKeyUi();$("err").textContent=uiText("Сначала введите ключ TMDB.");return;}
   audio();
   lockSpin(uiText("Ищем фильм…"));
   try{
     reelStart();
     const left=oscarCandidates(await oscarFilms());
-    if(!left.length){$("err").textContent="Все лауреаты из списка уже в истории. Сбросьте историю, чтобы смотреть их снова.";return;}
+    if(!left.length){$("err").textContent=uiText("Все лауреаты из списка уже в истории. Сбросьте историю, чтобы смотреть их снова.");return;}
     const film=pick(left);
     let cc=(film.origin_country&&film.origin_country[0])||"US";
     try{
@@ -4118,14 +4232,14 @@ async function spinOscar(){
     reelFilms.push(film);
     await presentFilmSearchResult(cc, {films:reelFilms, oscar:true, votes:film.vote_count || 0, total:all.length}, film, false);
     rememberOscar(film.id);
-  }catch(e){$("err").textContent=e.message}
+  }catch(error){$("err").textContent=tmdbRequestErrorText([error],"Список лауреатов недоступен, попробуйте ещё раз.");}
   finally{reelAbort();unlockSpin();}
 }
 
 async function spin(countryCode = ""){
   if ($("go").disabled) return;
   $("err").textContent="";
-  if(!apiKey){showKeyUi();$("err").textContent="Сначала введите ключ TMDB.";return;}
+  if(!apiKey){showKeyUi();$("err").textContent=uiText("Сначала введите ключ TMDB.");return;}
   store.set("year",$("year").value);store.set("yearTo",$("yearTo").value);
   audio();
   const surpriseMode=
@@ -4187,25 +4301,10 @@ async function spin(countryCode = ""){
         return;
       }
     }
-    if (countrySearchErrors.length) {
-      const errors=countrySearchErrors;
-      if (errors.some(error=>error?.status===429)) {
-        $("err").textContent="Превышен лимит запросов TMDB. Попробуйте немного позже.";
-      } else if (errors.some(error=>error?.message==="Ключ не подошёл. Проверьте его и введите заново.")) {
-        $("err").textContent="Ключ не подошёл. Проверьте его и введите заново.";
-      } else if (errors.some(error=>error?.message==="TMDB отвечает слишком долго. Повторите поиск.")) {
-        $("err").textContent="TMDB отвечает слишком долго. Повторите поиск.";
-      } else if (errors.some(error=>error?.name==="TypeError")) {
-        $("err").textContent="Ошибка соединения с TMDB. Проверьте интернет и повторите поиск.";
-      } else if (errors.some(error=>error?.name==="SyntaxError")) {
-        $("err").textContent="Не удалось получить корректные данные TMDB. Повторите поиск.";
-      } else {
-        $("err").textContent="TMDB недоступен, попробуйте ещё раз.";
-      }
-    } else {
-      $("err").textContent="Подходящих фильмов не нашлось. Смягчите фильтры или сбросьте историю.";
-    }
-  }catch(e){$("err").textContent=e.message}
+    $("err").textContent=countrySearchErrors.length
+      ?tmdbRequestErrorText(countrySearchErrors)
+      :uiText("Подходящих фильмов не нашлось. Смягчите фильтры или сбросьте историю.");
+  }catch(error){$("err").textContent=tmdbRequestErrorText([error]);}
   finally{if (!frameOnly) reelAbort();unlockSpin();}
 }
 
@@ -4228,7 +4327,7 @@ $("again").onclick=async()=>{
     if(window.KGScrollBeforeAgain)await window.KGScrollBeforeAgain();
     let pool=cur.pool;
     const left=fresh(pool,cur.film.id);
-    if(!left.length){$("err").textContent="Больше фильмов из этой страны нет. Крутите глобус заново.";return;}
+    if(!left.length){$("err").textContent=uiText("Больше фильмов из этой страны нет. Крутите глобус заново.");return;}
     const film=pool.top1
       ? left[0]
       : personalSurpriseFilm(
@@ -4245,7 +4344,7 @@ $("again").onclick=async()=>{
     const cc=filmCC(pool,film,cur.cc);
     window.kgPreserveGlobeFrame=true;
     show(cc,pool,film);
-  }catch(e){window.kgPreserveGlobeFrame=false;$("err").textContent=e.message}
+  }catch(error){window.kgPreserveGlobeFrame=false;$("err").textContent=tmdbRequestErrorText([error]);}
   finally{$("again").disabled=false;$("freel").hidden=true;}
 };
 $("seen").onclick=()=>markCurrentFilm($("seen"));
@@ -4450,7 +4549,7 @@ function spinLabel(){
   if(playMode==="surprise") return uiText("Удиви меня");
   const t=THEMES.find(x=>x.id===themeId);return t?uiText(t.name):uiText("Исследовать");
 }
-function sumText(id,prefix){const t=$(id).textContent;return t.startsWith(prefix+" · ")?t.slice(prefix.length+3):uiText("Любой");}
+function sumText(id,prefix){prefix=uiText(prefix);const t=$(id).textContent;return t.startsWith(prefix+" · ")?t.slice(prefix.length+3):uiText("Любой");}
 function syncDesign(){
   const paint=box=>[...box.children].forEach(b=>{
     const on=b._h.getAttribute("aria-pressed")==="true";b.style.display=b._h.hidden?"none":"";
@@ -4484,7 +4583,7 @@ function refreshKey(){const b=$("tmdb-key-banner");if(b)b.classList.toggle("hidd
 $("tmdb-key-save").addEventListener("click",()=>{
   const v=$("tmdb-key-input").value.trim(),e=$("tmdb-key-err");
   if(!v){e.textContent=uiText("Вставь ключ");e.classList.remove("hidden");return;}
-  apiKey=v;store.set("tmdbKey",v);showKeyUi();refreshKey();e.classList.add("hidden");$("tmdb-key-input").value="";
+  setTmdbKey(v);showKeyUi();refreshKey();e.classList.add("hidden");$("tmdb-key-input").value="";
 });
 const _ck=$("changeKey").onclick;
 $("changeKey").onclick=()=>{_ck();refreshKey();};
@@ -5010,61 +5109,61 @@ console.info("[Moven: Explore] Bridge v6 ready");
 
 <script src="exact-top.js?v=2"></script>
 <script src="globe-visuals.js?v=5"></script>
-<script src="confirm-action.js?v=5"></script>
+<script src="confirm-action.js?v=6"></script>
 <script src="watch-history.js?v=18"></script>
 <script src="country-statistics.js?v=4"></script>
-<script src="country-pages.js?v=64"></script>
-<script src="favorites.js?v=7"></script>
-<script src="release-alerts.js?v=2"></script>
+<script src="country-pages.js?v=65"></script>
+<script src="favorites.js?v=9"></script>
+<script src="release-alerts.js?v=3"></script>
 <script src="release-follow.js?v=8"></script>
 <script src="release-settings.js?v=3"></script>
 <script src="profile-storage.js?v=2"></script>
-<script src="backup-storage.js?v=16"></script>
+<script src="backup-storage.js?v=18"></script>
 <script src="profile-page.js?v=37"></script>
 <script src="viewing-preferences.js?v=1"></script>
 <script src="personal-preferences.js?v=3"></script>
 <script src="personal-recommendations.js?v=2"></script>
-<script src="profile-settings.js?v=25"></script>
+<script src="profile-settings.js?v=28"></script>
 <script src="viewing-note.js?v=4"></script>
 <script src="rewatch-storage.js"></script>
-<script src="cinema-diary.js?v=28"></script>
+<script src="cinema-diary.js?v=30"></script>
 <script src="profile-editor.js?v=17"></script>
 <script src="login-page.js?v=9"></script>
 <script src="password-recovery.js?v=9"></script>
 <script src="recovery-code.js?v=7"></script>
 <script src="account-page.js?v=14"></script>
 <script src="mood-vibe-additions.js?v=5"></script>
-<script src="mood-page.js?v=49"></script>
-<script src="mood-vibe-page.js?v=33"></script>
-<script src="oscar-page.js?v=51"></script>
-<script src="oscar-design.js?v=30"></script>
-<script src="curated-collections.js?v=3"></script>
-<script src="film-card.js?v=27"></script>
+<script src="mood-page.js?v=51"></script>
+<script src="mood-vibe-page.js?v=36"></script>
+<script src="oscar-page.js?v=53"></script>
+<script src="oscar-design.js?v=31"></script>
+<script src="curated-collections.js?v=5"></script>
+<script src="film-card.js?v=35"></script>
 <script src="series-page.js?v=7"></script>
 <script src="emmy-winners.js?v=2"></script>
-<script src="series-discovery.js?v=3"></script>
-<script src="series-detail.js?v=18"></script>
-<script src="episode-page.js?v=8"></script>
+<script src="series-discovery.js?v=5"></script>
+<script src="series-detail.js?v=24"></script>
+<script src="episode-page.js?v=16"></script>
 <script src="watch-entry.js?v=1"></script>
-<script src="series-hub.js?v=12.7"></script>
+<script src="series-hub.js?v=12.9"></script>
 <script src="series-calendar.js?v=5"></script>
-<script src="personal-calendar.js?v=3"></script>
-<script src="series-gold.js?v=9"></script>
+<script src="personal-calendar.js?v=4"></script>
+<script src="series-gold.js?v=10"></script>
 <script src="collection-examples.js?v=1"></script>
-<script src="collections.js?v=178"></script>
-<script src="film-interactions.js?v=56"></script>
-<script src="hall-of-fame.js?v=8"></script>
-<script src="legal-watch.js?v=10"></script>
-<script src="bookmarks-page.js?v=8"></script>
+<script src="collections.js?v=183"></script>
+<script src="film-interactions.js?v=58"></script>
+<script src="hall-of-fame.js?v=9"></script>
+<script src="legal-watch.js?v=11"></script>
+<script src="bookmarks-page.js?v=9"></script>
 <script src="viewing-statistics.js?v=2"></script>
 <script src="viewing-history-page.js?v=7"></script>
 <script src="review-editor.js?v=2"></script>
 <script src="reviews-page.js?v=6"></script>
-<script src="global-search.js?v=21"></script>
-<script src="home-releases.js?v=14"></script>
-<script src="home-recommendations.js?v=3"></script>
+<script src="global-search.js?v=22"></script>
+<script src="home-releases.js?v=15"></script>
+<script src="home-recommendations.js?v=4"></script>
 <script src="home-recommendations-controller.js?v=4"></script>
-<script src="settings-page.js?v=68"></script>
+<script src="settings-page.js?v=69"></script>
 <script>
 (() => {
   const earth = document.getElementById("earth-canvas-container");
@@ -5072,21 +5171,40 @@ console.info("[Moven: Explore] Bridge v6 ready");
   const section = document.getElementById("roulette-section");
   const starEnd = document.getElementById("btn-mode-surprise");
   const bottomNav = document.querySelector("body > nav");
+  const header = document.querySelector("body > .kg-main-header");
   if (!earth || !actions || !section || !starEnd) return;
 
   let fittedHeight;
+  let headerHeight;
+  let fittedSkyHeight;
   function fitGlobe() {
-    if (!earth.clientWidth) return;
-    const earthRect = earth.getBoundingClientRect();
-    const belowEarth = actions.getBoundingClientRect().bottom - earthRect.bottom;
-    const bottomBarHeight = bottomNav?.offsetHeight ?? 0;
-    const height = Math.round(window.innerHeight - bottomBarHeight - belowEarth - earthRect.top - window.scrollY - 8);
-    if (height !== fittedHeight) {
+    const nextHeaderHeight = header?.getBoundingClientRect().height;
+    let height;
+    let skyHeight;
+    if (earth.clientWidth) {
+      const earthRect = earth.getBoundingClientRect();
+      const belowEarth = actions.getBoundingClientRect().bottom - earthRect.bottom;
+      const bottomBarHeight = bottomNav?.offsetHeight ?? 0;
+      height = Math.round(window.innerHeight - bottomBarHeight - belowEarth - earthRect.top - window.scrollY - 8);
+      skyHeight = Math.max(220, starEnd.getBoundingClientRect().bottom - section.getBoundingClientRect().top + 160);
+    }
+
+    const headerChanged = nextHeaderHeight && nextHeaderHeight !== headerHeight;
+    if (headerChanged) {
+      headerHeight = nextHeaderHeight;
+      document.documentElement.style.setProperty("--kg-main-header-offset", `${headerHeight}px`);
+    }
+    const earthChanged = height !== undefined && height !== fittedHeight;
+    if (earthChanged) {
       fittedHeight = height;
       earth.style.setProperty("--kg-earth-room", `${height}px`);
     }
-    const skyHeight=Math.max(220,starEnd.getBoundingClientRect().bottom-section.getBoundingClientRect().top+160);
-    section.style.setProperty("--kg-space-sky-height",`${skyHeight}px`);
+    if (skyHeight !== undefined && skyHeight !== fittedSkyHeight) {
+      fittedSkyHeight = skyHeight;
+      section.style.setProperty("--kg-space-sky-height", `${skyHeight}px`);
+    }
+    // A changed header or globe height moves the sky boundary. Measure again after layout.
+    if (height !== undefined && (headerChanged || earthChanged)) scheduleGlobeFit();
   }
 
   let fitFrame = 0;
@@ -5101,7 +5219,7 @@ console.info("[Moven: Explore] Bridge v6 ready");
   const sizeChanges = new ResizeObserver(scheduleGlobeFit);
   for (const element of [
     document.getElementById("tmdb-key-banner"), document.getElementById("hero-hologram-display"),
-    actions, starEnd, bottomNav
+    actions, starEnd, bottomNav, header
   ]) if (element) sizeChanges.observe(element);
   window.addEventListener("resize", scheduleGlobeFit);
   fitGlobe();

@@ -16,13 +16,12 @@ function trailerThumb(v,f){
 const castButton=c=>`<button type="button" data-kg-person-id="${c.id||""}" data-kg-person-profile="${esc(c.photo||"")}" data-kg-person-name="${esc(c.name)}" data-kg-person-role="Актёр" class="kg-person-card flex flex-col items-center text-center py-1" ${c.id?"":"disabled"}>
 <div class="kg-cast-avatar rounded-full overflow-hidden mb-1 bg-surface-variant flex items-center justify-center">${c.photo?`<img class="w-full h-full object-cover" loading="lazy" alt="" src="${P(c.photo,"w185")}">`:'<span class="material-symbols-outlined text-text-muted">person</span>'}</div>
 <span class="kg-cast-name text-on-surface font-semibold">${esc(c.name)}</span><span class="font-micro-caption text-micro-caption text-text-muted truncate w-full">${esc(c.role)}</span>${c.eps?`<span class="font-micro-caption text-micro-caption text-text-muted">${uiText("{count} эп.",{count:c.eps})}</span>`:""}</button>`;
-const COUNT_UNIT=n=>n%10===1&&n!==11?"актёр":n%10>1&&n%10<5&&(n<10||n>20)?"актёра":"актёров";
 function castPart(f){
   const short=f.castFull||[],full=f.castAll&&f.castAll.length>short.length?f.castAll:short;
   const expanded=!!f._castExpanded&&full!==short,list=expanded?full:short,total=full.length;
   const buttons=list.map(castButton).join("");
   const toggle=full!==short?`<button type="button" data-kg-cast-toggle class="kg-extras-more" aria-expanded="${expanded}">${expanded?uiText("Свернуть"):uiText("Показать всех ({count})",{count:total})}</button>`:"";
-  return `<div data-film-part="cast" class="flex flex-col gap-2"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-primary-fixed tracking-wide uppercase">${uiText("В главных ролях")}</span>${total?`<span class="font-micro-caption text-micro-caption text-text-muted">${uiText("{count} {unit}",{count:total,unit:COUNT_UNIT(total)})}</span>`:""}</div>${buttons?`<div class="${expanded?"kg-cast-grid":"kg-cast-rail flex overflow-x-auto py-1"}">${buttons}</div>${toggle}`:`<p class="font-body-sm text-body-sm text-text-muted">${f._detailsLoaded?uiText("Сведения об актёрах недоступны."):uiText("Загружаем актёров…")}</p>`}</div>`;
+  return `<div data-film-part="cast" class="flex flex-col gap-2"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-primary-fixed tracking-wide uppercase">${uiText("В главных ролях")}</span>${total?`<span class="font-micro-caption text-micro-caption text-text-muted">${uiCountText(total, "{count} актёр", "{count} актёра", "{count} актёров")}</span>`:""}</div>${buttons?`<div class="${expanded?"kg-cast-grid":"kg-cast-rail flex overflow-x-auto py-1"}">${buttons}</div>${toggle}`:`<p class="font-body-sm text-body-sm text-text-muted">${f._detailsLoaded?uiText("Сведения об актёрах недоступны."):uiText("Загружаем актёров…")}</p>`}</div>`;
 }
 
 // Stills, posters, logos and extra videos. The markup depends only on the model, so update() can repaint it safely.
@@ -81,15 +80,18 @@ function markup(f, {closable = true, inline = false} = {}) {
     : `${esc(cname(cc))} ${fl(cc)}`).join(" · ");
   const genres=(f.genres?.length ? f.genres : genreLine(f).split(", ").filter(Boolean)).map(genre => uiText(genre)).join(" · ");
   const voteCount=Number(f.votes ?? f.vote_count)||0;
-  const votes=voteCount>=1000?(voteCount/1000).toFixed(1)+"k":String(voteCount);
+  const votes=interfaceCompactCountFormat.format(voteCount);
   const average=Number(f.average ?? f.vote_average)||0;
-  const rating=average>0?`<div class="shrink-0 px-2.5 py-1 rounded-lg bg-primary-container/15 flex items-center gap-1.5"><span class="material-symbols-outlined text-primary-container text-[16px]" style="font-variation-settings:'FILL' 1;">star</span><span class="font-label-sm text-label-sm text-primary">${average.toFixed(1)} TMDB</span><span class="font-micro-caption text-micro-caption text-text-muted">(${votes})</span></div>`:"";
+  const rating=average>0?`<div class="shrink-0 px-2.5 py-1 rounded-lg bg-primary-container/15 flex items-center gap-1.5"><span class="material-symbols-outlined text-primary-container text-[16px]" style="font-variation-settings:'FILL' 1;">star</span><span class="font-label-sm text-label-sm text-primary">${interfaceRatingFormat.format(average)} TMDB</span><span class="font-micro-caption text-micro-caption text-text-muted">(${votes})</span></div>`:"";
   const certBadge=f.cert?`<span class="absolute top-3 right-3 px-2 py-0.5 rounded bg-cinema-velvet-deep/90 text-secondary font-label-sm text-label-sm">${esc(f.cert)}</span>`:"";
   const fact=(label,value,sub)=>`<div class="py-2 flex flex-col gap-1"><span class="font-micro-caption text-micro-caption uppercase text-text-muted">${uiText(label)}</span>${value}${sub?`<span class="font-body-sm text-body-sm text-text-muted">${sub}</span>`:""}</div>`;
   const loading=f._detailsLoaded?"—":uiText("Загружаем…");
   const dirName=f.dirs&&f.dirs.length?(f.dirsFull&&f.dirsFull.length?f.dirsFull.map(d=>personLink(d,"Режиссёр")).join(", "):esc(f.dirs.join(", "))):loading;
   const producers=(f.producers||[]).map(p=>personLink(p,p.job==="Executive Producer"?"Исполнительный продюсер":"Продюсер")).join(", ");
-  const releaseText=f.release?new Date(f.release+"T00:00:00").toLocaleDateString(interfaceLanguage,{day:"numeric",month:"long",year:"numeric"}):loading;
+  const releaseDate=f.release&&new Date(f.release+"T00:00:00Z");
+  const releaseText=releaseDate&&!Number.isNaN(releaseDate.getTime())&&releaseDate.toISOString().slice(0,10)===f.release
+    ?releaseDate.toLocaleDateString(interfaceLanguage,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+    :loading;
   const posterPath = f.localizedPoster?.path || f.poster_path || f.backdrop_path;
   const poster = filmPosterMarkup({...f, localizedPoster: {path: posterPath, showTitle: false}}, "w342")
     || '<span class="material-symbols-outlined" aria-hidden="true">movie</span>';
@@ -388,27 +390,39 @@ function createModel(film, context = {}) {
   };
 }
 
-function hydrate(model, source, refresh, active, onTrailer) {
+function hydrate(model, source, refresh, active, {onTrailer, onRestricted} = {}) {
   if (!apiKey) return;
   filmDetails(model.id).then(details=>{
     if (!active()) return;
+    const overview = source._kgEnglishOverview
+      ? filmSynopsis(editorialMovieOverview(source,{text:details.overview,lang:details.overviewLang}))
+      : details.overview || filmSynopsis(source.overview);
     Object.assign(model, {
       ...details,
-      title:details.title || model.title,
+      title:source._kgEnglishTitle
+        ? editorialMovieTitle(source,{text:details.title,lang:details.titleLang})
+        : details.title || model.title,
+      release_date:details.release || details.release_date || model.release_date,
       poster_path:details.posterPath || model.poster_path,
-      overview:details.overview || filmSynopsis(source.overview) || uiText("Описание пока недоступно."),
+      overview:overview || uiText("Описание пока недоступно."),
       _cc:model._cc || details.countries?.[0] || "",
       _detailsLoaded:true
     });
     window.KGReleaseFollow?.observe(model);
     refresh();
-  }).catch(()=>{
+  }).catch(error=>{
     if (!active()) return;
+    if (error.code === "CATALOG_RESTRICTED" && onRestricted) {
+      onRestricted();
+      return;
+    }
     model.overview=filmSynopsis(source.overview) || uiText("Не удалось загрузить описание.");
     model._detailsLoaded=true;
     refresh();
   });
-  trailerFor(source).catch(()=>null).then(video=>{
+  const trailerPending=trailerFor(source).catch(()=>null);
+  model._trailerPending=trailerPending;
+  trailerPending.then(video=>{
     if (!active()) return;
     model._trailer=video;
     model._trailerStatus=video ? "ready" : "missing";
@@ -425,7 +439,7 @@ function hydrate(model, source, refresh, active, onTrailer) {
 }
 
 let dialogSequence = 0;
-async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes = false, resolveOpener} = {}) {
+async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes = false, resolveOpener, onRestricted} = {}) {
   const id = Number(film?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return;
   if (apiKey && !movieCatalog.allows(film)) {
@@ -437,7 +451,11 @@ async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes =
           poster_path:details.posterPath, _cc:film._cc || film.cc, _kgGlobalRelated:true};
       }
     } catch (error) {
-      if (error.code === "CATALOG_RESTRICTED" || !movieCatalog.allows(film)) return;
+      if (error.code === "CATALOG_RESTRICTED") {
+        onRestricted?.();
+        return;
+      }
+      if (!movieCatalog.allows(film)) return;
     }
   }
   if (!movieCatalog.allows(film)) return;
@@ -462,6 +480,10 @@ async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes =
   dialog.showModal();
   dialog.scrollTop=0;
   if(showEpisodes) requestAnimationFrame(()=>host.querySelector('[data-film-part="episodes"]')?.scrollIntoView({block:"start"}));
+  const close = () => {
+    stopTrailers(dialog);
+    dialog.close();
+  };
   dialog.addEventListener("click",event=>{
     if (event.target===dialog || event.target.closest("[data-kg-film-back]")) {
       if(event.target.closest("[data-kg-film-back]") && dialog.__kgRelatedHistory.length){
@@ -471,11 +493,12 @@ async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes =
         activeModel=dialog.__kgCurrentModel=previous.model;
         host.replaceChildren(previous.node);
         hydrate(previous.model,previous.source,refresh(previous.model),()=>dialog.open&&activeModel===previous.model);
-        requestAnimationFrame(()=>dialog.scrollTo({top:previous.scrollTop,behavior:"smooth"}));
-      }else{
-        stopTrailers(dialog);
-        dialog.close();
-      }
+        requestAnimationFrame(()=>{
+          if(!dialog.open||activeModel!==previous.model)return;
+          previous.node.querySelector(`:scope > [data-film-part="related"] [data-kg-related-open="${previous.relatedId}"]`)?.focus({preventScroll:true});
+          dialog.scrollTo({top:previous.scrollTop,behavior:"smooth"});
+        });
+      }else close();
     }
   });
   dialog.addEventListener("close",()=>{
@@ -484,8 +507,14 @@ async function openDialog(film, opener, {autoplayTrailer = false, showEpisodes =
     const focusTarget=opener?.isConnected ? opener : resolveOpener?.();
     if (focusTarget?.isConnected) focusTarget.focus({preventScroll:true});
   },{once:true});
-  hydrate(model,film,refresh(model),()=>dialog.open&&activeModel===model,()=>{
-    if (autoplayTrailer && [...document.querySelectorAll("dialog[open]")].at(-1) === dialog) playTrailer(host.firstElementChild,model,false);
+  hydrate(model,film,refresh(model),()=>dialog.open&&activeModel===model,{
+    onTrailer:()=>{
+      if (autoplayTrailer && [...document.querySelectorAll("dialog[open]")].at(-1) === dialog) playTrailer(host.firstElementChild,model,false);
+    },
+    onRestricted:()=>{
+      close();
+      onRestricted?.();
+    }
   });
 }
 
@@ -538,7 +567,7 @@ async function navigateDialogRelated(film,dialog,opener,pool=[],oscar=false){
   stopTrailers(dialog);
   const host=dialog.querySelector("[data-kg-film-dialog-content]");
   const current=dialog.__kgCurrentModel;
-  dialog.__kgRelatedHistory.push({node:host.firstElementChild,model:current,source:current,scrollTop:dialog.scrollTop});
+  dialog.__kgRelatedHistory.push({node:host.firstElementChild,model:current,source:current,scrollTop:dialog.scrollTop,relatedId:id});
   const key=pool?.length?`film-dialog-${++dialogSequence}`:"";
   if(key){window.KGFilmInteractions?.registerPool(key,pool);dialog.__kgPoolKeys.push(key);}
   const model=createModel(film,{_kgRelatedContext:key,_kgGlobalRelated:film._kgGlobalRelated??!key,
@@ -659,9 +688,11 @@ async function loadExtraVideos(model){
   try{
     const response=await movieCatalog.request(`https://api.themoviedb.org/3/movie/${encodeURIComponent(model.id)}/videos?`+new URLSearchParams({api_key:apiKey,include_video_language:"ru,en,null"}));
     if(!response.ok)throw new Error(`TMDB videos: ${response.status}`);
-    const main=model._trailer?.key,seen=new Set();
+    const videos=(await response.json()).results||[];
+    // Keep the primary trailer out even when its request finishes after the gallery request.
+    const main=(await model._trailerPending)?.key||model._trailer?.key,seen=new Set();
     const lang=v=>v.iso_639_1==="ru"?0:v.iso_639_1==="en"?1:2;
-    const rows=((await response.json()).results||[])
+    const rows=videos
       .filter(v=>v&&v.key&&(v.site==="YouTube"||v.site==="Vimeo")&&VIDEO_TYPES.includes(v.type)&&movieCatalog.allowsTrailer(v)&&v.key!==main&&!seen.has(v.key)&&seen.add(v.key))
       .sort((a,b)=>VIDEO_TYPES.indexOf(a.type)-VIDEO_TYPES.indexOf(b.type)||lang(a)-lang(b)||(b.official===true)-(a.official===true));
     model._extraVideos=rows.slice(0,18).map(v=>({key:v.key,site:v.site,name:v.name||"",type:v.type}));

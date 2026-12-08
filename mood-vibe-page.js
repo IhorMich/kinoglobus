@@ -32,26 +32,81 @@
   const plural=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?f[2]:b>1&&b<5?f[1]:b===1?f[0]:f[2];};
   const titleUnit=(count,movieForms)=>interfaceLanguage==="en"?(series?"series":(count===1?"film":"films")):
     plural(count,series?["сериал","сериала","сериалов"]:movieForms);
-  const state={view:"list",sort:"rating",mood:"wine",runtime:"any",country:"all",films:[],shown:4,loading:false,loadedKey:"",token:0,spinToken:0,spinFrame:0,spinning:false,skipSpin:false,page:0,totalPages:0,jobs:null,autoSpin:null};
+  const state={view:"list",sort:"rating",mood:"wine",runtime:"any",country:"all",films:[],shown:4,loading:false,loadedKey:"",token:0,spinToken:0,spinFrame:0,spinning:false,skipSpin:false,page:0,totalPages:0,jobs:null,autoSpin:null,pendingDetails:new Map(),pendingDiscovery:new Map()};
   const reelStep=90,reelPadding=8,reelCellWidth=80;
   const prefersReducedMotion=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||false;
   let host=null,series=false;
+  let vibeDependencies=null,renderedCollectionKey=null;
+
+  function collectionKey(){
+    return JSON.stringify(filtered().map(f=>f.id));
+  }
+
+  function refreshVibeCollection(){
+    if(!host?.isConnected||!vibeDependencies)return;
+    if(!host.getClientRects().length)return;
+    if(state.loading||state.spinning)return;
+    if(collectionKey()===renderedCollectionKey)return;
+
+    // Preserve open details until the user returns.
+    if(host.querySelector(
+      "[data-vibe-jewel] [data-selected-film], "+
+      "[data-vibe-films] [data-selected-film]"
+    ))return;
+
+    if(document.querySelector("dialog[open]"))return;
+
+    renderFilms(host,vibeDependencies);
+  }
   const moods=()=>series?window.KGMoodVibeAdditions.seriesCards:movieMoods;
   const currentMood=()=>moods().find(m=>m.id===state.mood)||moods()[0];
   const currentRuntime=()=>runtimeOptions(series).find(r=>r.id===state.runtime)||runtimeOptions(series)[0];
   const activeCard=root=>root.querySelector(`.vibe-card[data-vibe-card="${state.mood}"]`);
   const activeElement=(root,selector)=>activeCard(root)?.querySelector(selector)||null;
-  function filtered(){return state.films.filter(f=>currentRuntime().test(f.runtime||0)&&(state.country==="all"||f._cc===state.country));}
+  function filtered(scope="collections"){
+    const pool=state.films.filter(f=>currentRuntime().test(f.runtime||0)&&(state.country==="all"||f._cc===state.country));
+    return window.KGViewingPreferences?.filter(scope,pool)??pool;
+  }
   function split(){
     const list=filtered();let best=null;
     list.forEach(f=>{if(!best||(f.vote_average||0)>(best.vote_average||0))best=f;});
     return {best,rest:list.filter(f=>f!==best),list};
   }
-  function scrollToMoodResult(panel,moodId=state.mood){
-    requestAnimationFrame(()=>{
-      if(!panel.isConnected||moodId!==state.mood)return;
-      const top=window.scrollY+panel.getBoundingClientRect().top-96;
-      window.scrollTo({top:Math.max(0,top),behavior:"smooth"});
+  function scrollToMoodResult(panel,moodId=state.mood,align="start"){
+    if(!panel.isConnected||moodId!==state.mood)return;
+    const skip=panel.querySelector("[data-vibe-skip]");
+    if(!state.spinning||!skip||skip.hidden||!skip.getClientRects().length){
+      requestAnimationFrame(()=>{
+        if(!panel.isConnected||moodId!==state.mood)return;
+        if(align==="center"){
+          panel.scrollIntoView({behavior:"smooth",block:"center"});
+        }else{
+          const top=window.scrollY+panel.getBoundingClientRect().top-96;
+          window.scrollTo({top:Math.max(0,top),behavior:"smooth"});
+        }
+      });
+      return;
+    }
+    const header=document.querySelector(".kg-main-header");
+    const nav=document.querySelector(".kg-bottom-nav");
+    const headerRect=header?.getBoundingClientRect();
+    const navRect=nav?.getBoundingClientRect();
+    const safeTop=Math.max(0,headerRect?.height?headerRect.bottom:0)+12;
+    const safeBottom=Math.min(window.innerHeight,
+      navRect?.height?navRect.top:window.innerHeight)-12;
+    const buttonRect=skip.getBoundingClientRect();
+    const panelRect=panel.getBoundingClientRect();
+    const preferred=align==="center"
+      ? panelRect.top+(panelRect.height-window.innerHeight)/2
+      : panelRect.top-96;
+    const minDelta=buttonRect.bottom-safeBottom;
+    const maxDelta=buttonRect.top-safeTop;
+    const delta=minDelta<=maxDelta
+      ? Math.max(minDelta,Math.min(maxDelta,preferred))
+      : (buttonRect.top+buttonRect.bottom-safeTop-safeBottom)/2;
+    window.scrollTo({
+      top:Math.max(0,window.scrollY+delta),
+      behavior:"instant"
     });
   }
   const launchTitle = () => state.runtime === "any"
@@ -110,10 +165,10 @@ ${deps.sortBar(state.sort)}
     const dir=(d.dirsFull||[]).slice(0,2).map(p=>`<button type="button" data-kg-person-id="${p.id}" data-kg-person-name="${esc(p.name)}" data-kg-person-role="Режиссёр" class="kg-person-link">${esc(p.name)}</button>`).join(", ")||esc((d.dirs||[]).slice(0,2).join(", "));
     const genre=uiText((d.genres||[])[0]||"");
     return `<div class="flex flex-col"><article data-vibe-film="${f.id}" data-detail-target="${target}" class="p-space-sm rounded-xl bg-surface-panel shadow-[0_6px_20px_rgb(var(--kg-canvas-obsidian)/0.5)] flex gap-space-sm active:bg-surface-container-high transition-colors cursor-pointer">
-<div class="relative w-20 h-28 rounded-lg overflow-hidden bg-surface-container-high shrink-0">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="Постер «${esc(f.title||f.original_title)}»" src="${poster(f.poster_path)}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-primary-container">movie</span>'}<div class="absolute bottom-1 left-1 px-1 py-0.2 rounded bg-black/80 flex items-center gap-0.5 text-primary-container"><span class="material-symbols-outlined text-[10px]" style="font-variation-settings: 'FILL' 1;">star</span><span class="font-micro-caption text-micro-caption font-bold">${Number(f.vote_average||0).toFixed(1)}</span></div></div>
+<div class="relative w-20 h-28 rounded-lg overflow-hidden bg-surface-container-high shrink-0">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="${esc(uiText("Постер «{title}»",{title:f.title||f.original_title}))}" src="${poster(f.poster_path)}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-primary-container">movie</span>'}<div class="absolute bottom-1 left-1 px-1 py-0.2 rounded bg-black/80 flex items-center gap-0.5 text-primary-container"><span class="material-symbols-outlined text-[10px]" style="font-variation-settings: 'FILL' 1;">star</span><span class="font-micro-caption text-micro-caption font-bold">${interfaceRatingFormat.format(Number(f.vote_average||0))}</span></div></div>
 <div class="flex flex-col justify-between flex-1 min-w-0 py-0.5"><div class="flex flex-col"><div class="flex items-start justify-between gap-1"><h4 class="font-headline-sm text-headline-sm text-on-surface truncate">${esc(f.title||f.original_title||uiText(series?"Сериал":"Фильм"))}</h4></div>
 <p class="font-micro-caption text-micro-caption text-text-muted truncate">${orig}${year}${country}</p>
-<p class="font-body-sm text-body-sm text-tertiary-fixed-dim mt-1 truncate">${dir?`Реж. ${dir}`:"&nbsp;"}${d.runtime?` · ${uiText("{minutes} мин", {minutes: d.runtime})}`:""}</p></div>
+<p class="font-body-sm text-body-sm text-tertiary-fixed-dim mt-1 truncate">${dir?`${esc(uiText("Реж."))} ${dir}`:"&nbsp;"}${d.runtime?` · ${uiText("{minutes} мин", {minutes: d.runtime})}`:""}</p></div>
 <div class="flex items-center justify-between pt-1"><span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm truncate">${esc(genre||uiText(series?"Сериал":"Фильм"))}</span><div class="flex items-center gap-1 text-primary-container font-label-sm text-label-sm"><span class="material-symbols-outlined text-[16px]">play_circle</span></div></div></div>
 </article><div id="${target}"></div></div>`;
   }
@@ -124,23 +179,24 @@ ${deps.sortBar(state.sort)}
     const genres=(d.genres||[]).slice(0,2).map(genre=>uiText(genre));
     return `<div class="flex items-center gap-1.5 text-secondary"><span class="material-symbols-outlined text-[18px]">verified</span><span class="font-label-sm text-label-sm uppercase tracking-wider font-semibold">${esc(uiText(currentMood().x.jewel||"Жемчужина вайба · Выбор куратора"))}</span></div>
 <div data-vibe-film="${f.id}" data-detail-target="${target}" class="grid grid-cols-[108px_1fr] gap-space-md mt-1 cursor-pointer active:bg-surface-container-high transition-colors">
-<div class="relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-surface-container-high shadow-lg">${f.poster_path?`<img class="w-full h-full object-cover" alt="Постер «${esc(f.title||f.original_title)}»" src="${poster(f.poster_path,"w342")}">`:""}<div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md flex items-center gap-0.5 text-primary-container"><span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span><span class="font-label-sm text-label-sm font-bold">${Number(f.vote_average||0).toFixed(1)}</span></div></div>
+<div class="relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-surface-container-high shadow-lg">${f.poster_path?`<img class="w-full h-full object-cover" alt="${esc(uiText("Постер «{title}»",{title:f.title||f.original_title}))}" src="${poster(f.poster_path,"w342")}">`:""}<div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md flex items-center gap-0.5 text-primary-container"><span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;">star</span><span class="font-label-sm text-label-sm font-bold">${interfaceRatingFormat.format(Number(f.vote_average||0))}</span></div></div>
 <div class="flex flex-col justify-between min-w-0"><div class="flex flex-col gap-1"><div class="flex items-start justify-between gap-1"><h3 class="font-headline-md text-headline-md text-primary truncate leading-tight">${esc(f.title||f.original_title||uiText(series?"Сериал":"Фильм"))}</h3><div class="flex items-center gap-1 shrink-0"><span class="px-2 py-0.5 rounded-full bg-secondary-container/60 text-secondary font-label-sm text-label-sm shrink-0">${year}${f._cc?` · ${flag(f._cc)}`:""}</span></div></div>
 <p class="font-micro-caption text-micro-caption text-text-muted">${orig}</p>
-<p class="font-body-sm text-body-sm text-tertiary mt-0.5">${dir?`Реж. ${dir}`:""}${dir&&d.runtime?" · ":""}${d.runtime?`${uiText("{minutes} мин", {minutes: d.runtime})}`:""}</p>
+<p class="font-body-sm text-body-sm text-tertiary mt-0.5">${dir?`${esc(uiText("Реж."))} ${dir}`:""}${dir&&d.runtime?" · ":""}${d.runtime?`${uiText("{minutes} мин", {minutes: d.runtime})}`:""}</p>
 <div class="flex flex-wrap gap-1 mt-1.5">${genres.map((g,i)=>`<span class="px-2 py-0.5 rounded ${i?"bg-secondary-container/30 text-secondary-fixed":"bg-surface-container-highest text-tertiary"} font-label-sm text-label-sm">${esc(g)}</span>`).join("")}</div></div>
-<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-2">${esc(d.overview||f.overview||"Описание пока недоступно.")}</p></div></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-2">${esc(d.overview||f.overview||uiText("Описание пока недоступно."))}</p></div></div>
 <div id="${target}"></div>`;
   }
   function renderFilms(root,deps){
     const card=activeCard(root);if(!card)return;
+    renderedCollectionKey=collectionKey();
     const m=currentMood(),{best,rest}=split(),all=state.films;
     const sel=s=>card.querySelector(s);
     const rtFiltered=all.filter(f=>currentRuntime().test(f.runtime||0));
     const count=sel("[data-mv-count]"),avg=sel("[data-mv-avg]");
     const countForRuntime = rtFiltered.length;
     if(count)count.textContent=state.loading&&!countForRuntime?"…":`${countForRuntime} ${titleUnit(countForRuntime,["картина","картины","картин"])}`;
-    if(avg)avg.textContent=countForRuntime?(rtFiltered.reduce((s,f)=>s+(Number(f.vote_average)||0),0)/countForRuntime).toFixed(1):"—";
+    if(avg)avg.textContent=countForRuntime?interfaceRatingFormat.format(rtFiltered.reduce((s,f)=>s+(Number(f.vote_average)||0),0)/countForRuntime):"—";
     const reel=sel("[data-vibe-reel]");
     if(reel&&!state.spinning){
       const cells=rtFiltered.slice(0,16);
@@ -188,14 +244,98 @@ ${deps.sortBar(state.sort)}
     if(skip)skip.hidden=true;
     if(wasSpinning&&typeof window.stopFilmReelSound==="function")window.stopFilmReelSound();
   }
-    async function loadMood(root,deps,targetCount=20){
+    async function loadMood(root,deps,targetCount=20,retryDetails=false){
     const token=++state.token,key=state.mood;
     state.loading=true;renderFilms(root,deps);
     const error=activeElement(root,"[data-vibe-error]"),retry=activeElement(root,"[data-vibe-retry]");if(error){error.hidden=true;error.textContent="";}if(retry)retry.hidden=true;
+    const showLoadError=message=>{
+      if(error){error.textContent=message;error.hidden=false;}
+      if(retry)retry.hidden=false;
+    };
+    const loadFailure=series?"Не удалось загрузить сериалы. Попробуйте ещё раз.":"Не удалось загрузить фильмы. Попробуйте ещё раз.";
     if(!deps.hasKey()){state.loading=false;renderFilms(root,deps);if(error){error.textContent=uiText("Добавьте ключ TMDB на экране «Глобус», чтобы загружать подборки.");error.hidden=false;}return;}
     const mix=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;};
     try{
       const mood=currentMood();
+
+      const toFilm=(f,d,origin)=>{
+        const cc=deps.series?origin:(d&&d.countries||[]).find(c=>mood.countries.includes(c))||(d&&d.countries||[])[0]||origin;
+        return {...f,title:d?.title||f.title,overview:d?.overview||f.overview,_cc:cc,runtime:d?.runtime||0,detail:d};
+      };
+
+      // Retry only unresolved details, preserving successful entries.
+      if(retryDetails&&state.pendingDetails.size){
+        const pending=[...state.pendingDetails.values()];
+        const updates=[];
+
+        await mapLimit(pending,4,async item=>{
+          try{
+            updates.push({item,detail:await deps.details(item.film.id)});
+          }catch(error){
+            if(error?.code==="CATALOG_RESTRICTED"){
+              updates.push({item,restricted:true});
+            }
+          }
+        });
+
+        if(token!==state.token||key!==state.mood)return;
+
+        for(const update of updates){
+          const {film,cc}=update.item;
+          state.pendingDetails.delete(film.id);
+
+          state.films=state.films.filter(f=>f.id!==film.id);
+
+          if(!update.restricted){
+            const restored=toFilm(film,update.detail||null,cc);
+            if(deps.series||restored.runtime>0){
+              state.films.push(restored);
+            }
+          }
+        }
+
+        renderFilms(root,deps);
+      }
+
+      let recoveryEnd=state.page;
+
+      // Restore only unavailable countries.
+      // Keep all successful catalogue entries and queued pages.
+      if(retryDetails&&state.jobs&&state.pendingDiscovery.size){
+        const pending=[...state.pendingDiscovery.entries()];
+
+        const restored=await Promise.allSettled(
+          pending.map(([cc,params])=>deps.api({...params,page:1}))
+        );
+
+        if(token!==state.token||key!==state.mood)return;
+
+        const firstJobs=[],laterJobs=[];
+
+        restored.forEach((result,i)=>{
+          if(result.status!=="fulfilled")return;
+
+          const [cc,params]=pending[i];
+          const pages=Math.min(result.value.total_pages||1,4);
+
+          state.pendingDiscovery.delete(cc);
+
+          firstJobs.push({
+            cc,params,page:1,data:result.value
+          });
+
+          for(let p=2;p<=pages;p++){
+            laterJobs.push({cc,params,page:p,data:null});
+          }
+        });
+
+        state.jobs.splice(state.page,0,...firstJobs);
+        state.jobs.push(...laterJobs);
+
+        state.totalPages=state.jobs.length;
+        recoveryEnd=state.page+firstJobs.length;
+      }
+
       if(!state.jobs){
         const filters = await window.KGMoodVibeAdditions.discoverFilters(mood, deps.searchKeywords, deps.series);
         if(token!==state.token||key!==state.mood)return;
@@ -203,8 +343,15 @@ ${deps.sortBar(state.sort)}
         const firsts=await Promise.allSettled(mood.countries.map(cc=>deps.api({...base(cc),page:1})));
         if(token!==state.token||key!==state.mood)return;
         const jobs=[];
+        state.pendingDiscovery.clear();
+
         firsts.forEach((r,i)=>{
-          if(r.status!=="fulfilled")return;
+          if(r.status!=="fulfilled"){
+            const cc=mood.countries[i];
+            state.pendingDiscovery.set(cc,base(cc));
+            return;
+          }
+
           const cc=mood.countries[i],pages=Math.min(r.value.total_pages||1,4);
           const params = base(cc);
           jobs.push({cc,params,page:1,data:r.value});
@@ -212,40 +359,66 @@ ${deps.sortBar(state.sort)}
         });
         if(!jobs.length){
           const bad=firsts.find(r=>r.status==="rejected");
-          throw bad?bad.reason:new Error(uiText(series?"Для этого настроения сериалов не нашлось.":"Для этого настроения фильмов не нашлось."));
+          if(bad)throw bad.reason;
+          showLoadError(uiText(series?"Для этого настроения сериалов не нашлось.":"Для этого настроения фильмов не нашлось."));
+          return;
         }
         state.jobs=mix(jobs);state.totalPages=state.jobs.length;state.page=0;
       }
       let detailFailures=0,attempted=0;
-      while(state.page<state.jobs.length&&filtered().length<targetCount){
+      while(state.page<state.jobs.length
+          &&(state.page<recoveryEnd||filtered().length<targetCount)){
         const job=state.jobs[state.page];
         const result=job.data||await deps.api({...job.params,page:job.page});
         if(token!==state.token||key!==state.mood)return;
         job.data=null;
-        const candidates=(result.results||[]).filter(f=>f.poster_path&&(!deps.series||f.origin_country?.includes(job.cc))&&!state.films.some(item=>item.id===f.id));
-        const details=[];
+        const candidates=(result.results||[]).filter(f=>f.poster_path&&(!deps.series||f.origin_country?.includes(job.cc))&&!state.films.some(item=>item.id===f.id)&&!state.pendingDetails.has(f.id));
+        const details=[],retryableIds=new Set();
         await mapLimit(candidates,4,async f=>{
-          try{details.push([f.id,await deps.details(f.id)]);}catch(error){detailFailures++;details.push([f.id,error.code==="CATALOG_RESTRICTED"?false:null]);}
+          try{
+            details.push([f.id,await deps.details(f.id)]);
+          }catch(error){
+            detailFailures++;
+            const restricted=error?.code==="CATALOG_RESTRICTED";
+            if(!restricted)retryableIds.add(f.id);
+            details.push([f.id,restricted?false:null]);
+          }
         });
         if(token!==state.token||key!==state.mood)return;
         attempted+=candidates.length;
         const byId=new Map(details);
-        state.films.push(...candidates.filter(f=>byId.get(f.id)!==false).map(f=>{
-          const d=byId.get(f.id)||null;
-          const cc=deps.series?job.cc:(d&&d.countries||[]).find(c=>mood.countries.includes(c))||(d&&d.countries||[])[0]||job.cc;
-          return {...f,title:d?.title||f.title,overview:d?.overview||f.overview,_cc:cc,runtime:d?.runtime||0,detail:d};
-        }).filter(f=>deps.series||f.runtime>0));
+
+        for(const f of candidates){
+          if(retryableIds.has(f.id)){
+            state.pendingDetails.set(f.id,{film:f,cc:job.cc});
+          }
+        }
+
+        state.films.push(...candidates
+          .filter(f=>byId.get(f.id)!==false)
+          .map(f=>toFilm(f,byId.get(f.id)||null,job.cc))
+          .filter(f=>deps.series||f.runtime>0));
         state.page++;
         renderFilms(root,deps);
       }
       state.loadedKey=key;
+
+      if(state.pendingDiscovery.size){
+        showLoadError(uiText(loadFailure));
+        return;
+      }
+
+      if(state.pendingDetails.size){
+        showLoadError(uiText(series?loadFailure:"Не удалось получить хронометраж из TMDB. Проверьте API-ключ и подключение."));
+        return;
+      }
       if(!deps.series&&attempted&&!state.films.length&&detailFailures===attempted){
-        throw new Error(uiText("Не удалось получить хронометраж из TMDB. Проверьте API-ключ и подключение."));
+        showLoadError(uiText("Не удалось получить хронометраж из TMDB. Проверьте API-ключ и подключение."));
+        return;
       }
       renderFilms(root,deps);
     }catch(e){
-      if(token!==state.token)return;
-      if(error){error.textContent=uiText(e.message||(series?"Не удалось загрузить сериалы. Попробуйте ещё раз.":"Не удалось загрузить фильмы. Попробуйте ещё раз."));error.hidden=false;}if(retry)retry.hidden=false;
+      if(token===state.token)showLoadError(tmdbRequestErrorText([e],loadFailure));
     }finally{
       if(token===state.token){
         state.loading=false;renderFilms(root,deps);
@@ -262,13 +435,16 @@ ${deps.sortBar(state.sort)}
   async function launch(root,deps){
     if(state.spinning)return;
     deps.closeFilm("mood");
-    const error=activeElement(root,"[data-vibe-error]"),pool=filtered();
-    if(error){error.hidden=true;error.textContent="";}
+    const error=activeElement(root,"[data-vibe-error]"),pool=filtered("roulette");
+    if(error&&!state.pendingDetails.size&&!state.pendingDiscovery.size){
+      error.hidden=true;error.textContent="";
+    }
     if(state.loading){state.autoSpin=state.mood;if(error){error.textContent=uiText("Подборка загружается — рулетка запустится сама.");error.hidden=false;}return;}
     if(!pool.length){if(error){error.textContent=uiText(series?"В выбранном настроении нет сериалов с такой длительностью серии.":"В выбранном настроении и хронометраже фильмов не нашлось. Выберите другой хронометраж.");error.hidden=false;}return;}
     const moodId=state.mood,film=pool[Math.floor(Math.random()*pool.length)],winnerDetailId=`mood-roulette-winner-detail-v${moodId}`;
     const token=++state.spinToken,winnerIndex=26,others=pool.filter(item=>item.id!==film.id),sequence=[];
     const showWinner = () => {
+      refreshVibeCollection();
       window.playFilmFoundSound?.();
       deps.openFilm({...film,_kgRelatedPool:pool},"mood",winnerDetailId);
     };
@@ -283,7 +459,7 @@ ${deps.sortBar(state.sort)}
     if(!panel){state.spinning=false;return;}
     panel.innerHTML=`<div class="relative overflow-hidden rounded-2xl bg-surface-panel p-4 shadow-xl"><div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-cinema-amber-glow blur-3xl pointer-events-none"></div><h2 class="relative font-headline-sm text-headline-sm text-primary mb-3">${uiText("Кинорулетка настроения")}</h2>${window.KGCinemaReel.render({content:sequence.map(item=>`<div class="kgr-cell">${item.poster_path?`<img alt="${esc(item.title||item.original_title)}" draggable="false" src="${poster(item.poster_path)}">`:`<div class="nop">${esc(item.title||item.original_title)}</div>`}<span class="yr">${(item.release_date||"").slice(0,4)}</span></div>`).join(""),frameAttr:"data-vibe-reel-frame"})}<div class="flex items-center justify-between px-1"><span data-vibe-frame-counter class="font-mono text-micro-caption text-primary-fixed font-semibold tracking-wide">${uiText("Кадр {current} / {total}", {current: "--", total: String(pool.length).padStart(2,"0")})}</span><button type="button" data-vibe-skip class="font-micro-caption text-micro-caption text-text-muted hover:text-primary underline">${uiText("Пропустить")}</button></div><div id="${winnerDetailId}"></div></div>`;
     if(window.KGCinemaReel?.isProjectionMode?.()){
-      panel.scrollIntoView({behavior:"smooth",block:"center"});if(typeof window.startFilmReelSound==="function")window.startFilmReelSound();
+      scrollToMoodResult(panel,moodId,"center");if(typeof window.startFilmReelSound==="function")window.startFilmReelSound();
       const landed=await window.KGCinemaReel.spinProjectionTrack(panel,sequence,film,{reducedMotion:prefersReducedMotion()||!others.length,cancelled:()=>token!==state.spinToken||!panel.isConnected,shouldSkip:()=>state.skipSpin,meta:{country:film._cc||"КИНОПОИСК"},onFrame:(_f,index,total)=>{const c=activeElement(root,"[data-vibe-frame-counter]");if(c)c.textContent=uiText("Кадр")+" "+String(index+1).padStart(2,"0")+" / "+String(total).padStart(2,"0");}});
       if(typeof window.stopFilmReelSound==="function")window.stopFilmReelSound();if(!landed||token!==state.spinToken||!panel.isConnected){state.spinning=false;if(launchButton)launchButton.disabled=false;return;}
       state.spinning=false;state.skipSpin=false;const c=activeElement(root,"[data-vibe-frame-counter]");if(c)c.textContent=uiText(series?"Сериал":"Фильм")+" "+String(pool.indexOf(film)+1).padStart(2,"0")+" / "+String(pool.length).padStart(2,"0");
@@ -292,7 +468,7 @@ ${deps.sortBar(state.sort)}
       return;
     }
     if(window.KGCinemaReel?.isCassetteMode?.()){
-      panel.scrollIntoView({behavior:"smooth",block:"center"});if(typeof window.startFilmReelSound==="function")window.startFilmReelSound();
+      scrollToMoodResult(panel,moodId,"center");if(typeof window.startFilmReelSound==="function")window.startFilmReelSound();
       const onOpen=f=>deps.openFilm({...f,_kgRelatedPool:pool},"mood",winnerDetailId);
       const landed=await window.KGCinemaReel.spinCassetteDeck(panel,pool,sequence,film,{reducedMotion:prefersReducedMotion()||!others.length,cancelled:()=>token!==state.spinToken||!panel.isConnected,shouldSkip:()=>state.skipSpin,onOpen,onFrame:(_f,index,total)=>{const c=activeElement(root,"[data-vibe-frame-counter]");if(c)c.textContent=uiText(series?"Сериал":"Фильм")+" "+String(index+1).padStart(2,"0")+" / "+String(total).padStart(2,"0");}});
       if(typeof window.stopFilmReelSound==="function")window.stopFilmReelSound();if(!landed||token!==state.spinToken||!panel.isConnected){state.spinning=false;if(launchButton)launchButton.disabled=false;return;}
@@ -302,7 +478,7 @@ ${deps.sortBar(state.sort)}
       return;
     }
     if(window.KGCinemaReel?.isTicketMode?.()){
-      panel.scrollIntoView({behavior:"smooth",block:"center"});
+      scrollToMoodResult(panel,moodId,"center");
       if(typeof window.startFilmReelSound==="function")window.startFilmReelSound();
       const landed=await window.KGCinemaReel.animateTicketDeck(panel,sequence,film,{duration:4600,reducedMotion:prefersReducedMotion()||!others.length,meta:{country:film._cc||"КИНОПОИСК"},cancelled:()=>token!==state.spinToken||!panel.isConnected,shouldSkip:()=>state.skipSpin,onFrame:(_candidate,index,total)=>{const c=activeElement(root,"[data-vibe-frame-counter]");if(c)c.textContent="Билет "+String(index+1).padStart(2,"0")+" / "+String(total).padStart(2,"0");}});
       if(typeof window.stopFilmReelSound==="function")window.stopFilmReelSound();
@@ -357,13 +533,19 @@ ${deps.sortBar(state.sort)}
   }
   function closeVibe(root,deps){
     stopSpin(root);state.token++;state.loading=false;state.autoSpin=null;
+    state.pendingDetails.clear();
+    state.pendingDiscovery.clear();
     deps.closeFilm("mood");
     if(host){host.remove();host=null;}
+    vibeDependencies=null;
+    renderedCollectionKey=null;
     [...root.children].forEach(el=>{if(el.dataset.vibeHidden){el.style.display=el.dataset.vibeHidden==="-"?"":el.dataset.vibeHidden;delete el.dataset.vibeHidden;}});
   }
   function openMood(id,root,deps){
     series=deps.series;
     if(!moods().some(m=>m.id===id))return;
+    vibeDependencies=deps;
+    renderedCollectionKey=null;
     if(!host||!host.isConnected){
       [...root.children].forEach(el=>{el.dataset.vibeHidden=el.style.display||"-";el.style.display="none";});
       host=document.createElement("div");host.id="mood-vibe-root";host.innerHTML="";
@@ -371,6 +553,8 @@ ${deps.sortBar(state.sort)}
       root.appendChild(host);
     }
     stopSpin(root);deps.closeFilm("mood");
+    state.pendingDetails.clear();
+    state.pendingDiscovery.clear();
     state.mood=id;state.runtime=getRuntime();state.country="all";state.films=[];state.shown=4;state.loadedKey="";state.page=0;state.totalPages=0;state.jobs=null;state.loading=false;state.autoSpin=null;
     state.sort="rating";
     host.innerHTML=`<style>#mood-vibe-root [hidden]{display:none!important}</style>`+detailHtml(currentMood(),deps);
@@ -397,7 +581,11 @@ ${deps.sortBar(state.sort)}
       return;
     }
     if(e.target.closest("[data-vibe-all]")){closeVibe(root,deps);window.scrollTo({top:0});return;}
-    if(e.target.closest('[data-act="close-film"]')){deps.closeFilm("mood",true);return;}
+    if(e.target.closest('[data-act="close-film"]')){
+      deps.closeFilm("mood",true);
+      requestAnimationFrame(refreshVibeCollection);
+      return;
+    }
     const goto=e.target.closest("[data-vibe-goto]");
     if(goto){openMood(goto.dataset.vibeGoto,root,deps);return;}
     const country=e.target.closest("[data-vibe-country]");
@@ -411,7 +599,10 @@ ${deps.sortBar(state.sort)}
     }
     if(e.target.closest("[data-vibe-spin]")){audio();launch(host,deps);return;}
     if(e.target.closest("[data-vibe-skip]")){state.skipSpin=true;return;}
-    if(e.target.closest("[data-vibe-retry]")){loadMood(host,deps);return;}
+    if(e.target.closest("[data-vibe-retry]")){
+      if(!state.loading&&!state.spinning)loadMood(host,deps,20,true);
+      return;
+    }
     if(e.target.closest("[data-vibe-more]")){
       state.shown+=4;
       if(split().rest.length<state.shown&&state.page<state.totalPages)loadMood(host,deps,state.shown+1);
@@ -446,5 +637,23 @@ ${deps.sortBar(state.sort)}
     if(!host?.isConnected)return false;
     closeVibe(root,deps);window.scrollTo({top:0});return true;
   }
+  window.addEventListener("kg:viewing-preferences-changed",event=>{
+    if(event.detail?.scope==="collections"){
+      refreshVibeCollection();
+    }
+  });
+
+  document.addEventListener("kg:watched-change",()=>{
+    if(window.KGViewingPreferences?.get("collections")){
+      requestAnimationFrame(refreshVibeCollection);
+    }
+  });
+
+  document.addEventListener("close",event=>{
+    if(event.target?.tagName==="DIALOG"){
+      requestAnimationFrame(refreshVibeCollection);
+    }
+  },true);
+
   window.KGMoodVibePage={init,reset,stop,back};
 })();

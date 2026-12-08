@@ -40,3 +40,9 @@
 
 .kg-sh-platform-scroll button{min-height:70px}
 .kg-sh [data-sh-feed]{overflow-anchor:none}
+
+
+/* Preserve premiere rail position when More expands the feed. */
+.kg-sh-scroll[data-sh-feed="premieres"]{
+  scroll-snap-type:none;
+}

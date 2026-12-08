@@ -92,7 +92,7 @@
         ${window.KGFavorites.cardArt(film,{title,subtitle})}
         <span class="kg-favorites-copy">
           ${overview ? `<span class="kg-favorites-overview">${esc(overview)}</span>` : ""}
-          ${genres.length ? `<span class="kg-favorites-tags">${genres.map(genre=>`<span>${esc(genre)}</span>`).join("")}</span>` : ""}
+          ${genres.length ? `<span class="kg-favorites-tags">${genres.map(genre=>`<span>${label(genre)}</span>`).join("")}</span>` : ""}
           ${progressText ? `<span class="kg-bp-progress"><span>${esc(progressText)}</span>${percent ? `<progress max="100" value="${percent}" aria-label="${label("Просмотрено")}"></progress>` : ""}</span>` : ""}
           <span class="kg-bp-state"><span>${label(status)}</span><small data-bp-added>${row.added ? label("Добавлено {date}",{date:shortDate.format(row.added)}) : label("Дата добавления неизвестна")}</small></span>
         </span>

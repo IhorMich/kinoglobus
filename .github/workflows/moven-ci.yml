@@ -1,0 +1,73 @@
+name: MOVEN CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moven-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native and TMDB tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '23.9.0'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax validation
+        run: npm run test:syntax
+
+      - name: Native regression
+        run: npm test
+
+      - name: Dependency security
+        run: npm audit --audit-level=moderate
+
+  browser:
+    name: Browser and accessibility tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '23.9.0'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Browser regression without macOS snapshots
+        run: |
+          mapfile -d '' -t specs < <(
+            find tests/e2e -type f -name '*.spec.cjs' \
+              ! -name 'visual-regression.spec.cjs' -print0
+          )
+          test "${#specs[@]}" -gt 0
+          npx playwright test "${specs[@]}"

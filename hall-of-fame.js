@@ -18,7 +18,7 @@
   const states={directors:makeState(),actors:makeState()};
   let current=store.get("kgHallTab.v1","directors")==="actors"?"actors":"directors";
   let library={directors:new Map(),actors:new Map()};
-  let nextPage=1,loading=null,readyKey=null,hasMore=true,loadError="",searchVersion=0,timer;
+  let nextPage=1,loading=null,readyKey=null,hasMore=true,loadError="",searchVersion=0,featureRequest=0,timer;
   const personRequests=new Map(),catalogueDetails=new Map(),hydrating=new Set(),failedPeople=new Set();
   const detailQueue=new Map();
   let detailWorkers=0;
@@ -76,13 +76,13 @@
       .map(normalizeWork).map(f=>[Number(f.id),f])).values()]
       .sort((a,b)=>(Number(b.vote_count)||0)-(Number(a.vote_count)||0)||(Number(b.popularity)||0)-(Number(a.popularity)||0));
   }
+  const biographyExcerpt=text=>String(text||"").trim().split(/\n\s*\n/,1)[0].trim();
   function cachedPerson(id,mode){
     const key=mode+":"+id;
     if(!personRequests.has(key)){
       personRequests.set(key,requestTmdb("person/"+id,{language:locale,append_to_response:"combined_credits"}).then(person=>{
         if(!person.name)throw new Error("Missing person name");
-        const biographies=String(person.biography||"").trim().split(/\n\s*\n/);
-        const biography=biographies[0].trim();
+        const biography=biographyExcerpt(person.biography);
         const credits=person.combined_credits||{};
         return {...person,biography,works:knownWorks(mode==="directors"?(credits.crew||[]).filter(directorJob):credits.cast||[])};
       }).catch(error=>{personRequests.delete(key);throw error;}));
@@ -165,8 +165,13 @@
     return `<div class="kg-hof-credit-list"><small>${label(name)}</small>
       <ul aria-label="${label(name)}">${picked.map(film=>`<li>${workLink(film)}</li>`).join("")}</ul></div>`;
   }
+  function featureBiography(biography,language=interfaceLanguage){
+    if(!biography)return "";
+    const caption=language===interfaceLanguage?"":`<small>${label(window.KGPersonBiography.fallbackHeading)}</small>`;
+    const description=biography.length>300?biography.slice(0,300).replace(/\s+\S*$/,"")+"…":biography;
+    return `${caption}<p lang="${language}">${esc(description)}</p>`;
+  }
   function renderFeature(person,mode){
-    const description=person.biography.length>300?person.biography.slice(0,300).replace(/\s+\S*$/,"")+"…":person.biography;
     const dates=person.works.map(yearOf).filter(Boolean).sort();
     const scores=person.works.filter(film=>Number(film.vote_count)>0&&Number(film.vote_average)>0);
     const average=scores.length?number.format(scores.reduce((sum,film)=>sum+Number(film.vote_average),0)/scores.length):"";
@@ -174,7 +179,7 @@
     spotlight.innerHTML=`<article class="kg-hof-spotlight">${backdrop?`<img class="kg-hof-backdrop" src="${backdrop}" alt="">`:""}
       <div class="kg-hof-spot-copy"><small class="kg-hof-feature-label">${label(tabs[mode].feature)}</small>
         <div class="kg-hof-identity">${photo(person)}<div><h3><button type="button" class="kg-hof-feature-link" data-hof-person="${Number(person.id)}" data-hof-name="${esc(person.name)}" aria-label="${label("Открыть профиль {name}",{name:person.name})}">${esc(person.name)}</button></h3>
-          ${description?`<p>${esc(description)}</p>`:""}</div></div>
+          <div data-hof-biography>${featureBiography(person.biography)}</div></div></div>
         <div class="kg-hof-metrics">${person.works.length?`<span>${label("Работ: {count}",{count:number.format(person.works.length)})}</span>`:""}
           ${average?`<span>★ ${average} TMDB</span>`:""}${dates.length?`<span>${dates[0]}${dates.at(-1)!==dates[0]?"–"+dates.at(-1):""}</span>`:""}</div>
         ${spotlightWorks(person.works)}
@@ -182,14 +187,21 @@
       </div></article>`;
   }
   async function loadFeature(){
+    const request=++featureRequest;
     const mode=current,date=new Date(),pool=tabs[mode].people;
+    const isCurrent=()=>dialog.open&&current===mode&&request===featureRequest;
     const id=pool[(date.getFullYear()*12+date.getMonth())%pool.length];
     if(!apiKey){spotlight.replaceChildren();return;}
     spotlight.innerHTML=`<p class="kg-hof-status">${label("Загружаем…")}</p>`;
     try{
       const person=await cachedPerson(id,mode);
-      if(dialog.open&&current===mode)renderFeature(person,mode);
-    }catch{if(dialog.open&&current===mode)spotlight.replaceChildren();}
+      if(!isCurrent())return;
+      renderFeature(person,mode);
+      if(person.biography)return;
+      const {loadFallback,fallbackLanguage}=window.KGPersonBiography;
+      const biography=biographyExcerpt(await loadFallback(id));
+      if(isCurrent()&&biography)spotlight.querySelector("[data-hof-biography]").innerHTML=featureBiography(biography,fallbackLanguage);
+    }catch{if(isCurrent())spotlight.replaceChildren();}
   }
   function cardDetails(person,mode){
     const works=person.works.length?label("Работ в фильмографии: {count}",{count:number.format(person.works.length)}):"";

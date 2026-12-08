@@ -105,7 +105,7 @@ test("FT-04.03.3 editorial collection combines country, watched and sorting cont
     const sort = mode => detail.locator(`[data-kg-film-sort="${mode}"]`);
     const setPreference = (scope, enabled) => page.evaluate(({ scope, enabled }) =>
         window.KGViewingPreferences.set(scope, enabled), { scope, enabled });
-    await expect(detail.locator('#cl-films [data-id="210479"][data-act="open"]')).toContainText("9.5");
+    await expect(detail.locator('#cl-films [data-id="210479"][data-act="open"]')).toContainText("9,5");
     await expect.poll(() => new Set(requests).size).toBe(20);
     const baseline = requests.length;
     await country("GB").click();

@@ -119,7 +119,7 @@ test("FT-04.02.4 TV collection numeric sorting", async ({ page, context }) => {
     await expect.poll(() => [...new Set(requests)].sort()).toEqual([...sampleIds].sort());
     for (const row of collections.filter(row => row.count > 0)) {
         const card = catalog.locator(`.collection-card[data-t="${row.id}"]`);
-        await expect(card.locator('[data-k="r"]')).toContainText(row.rating.toFixed(1));
+        await expect(card.locator('[data-k="r"]')).toContainText(row.rating.toFixed(1).replace(".", ","));
         await expect(card.locator('[data-k="cnt"] strong')).toHaveText(new RegExp(`^${row.count} `));
     }
     await expect(catalog.locator('.collection-card[data-t="tv-itcrime"] [data-k="r"]')).toHaveText("—");

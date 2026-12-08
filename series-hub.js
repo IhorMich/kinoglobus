@@ -46,14 +46,29 @@
   function updatePlatforms(){const rail=root?.querySelector('.kg-sh-platform-scroll');if(!rail)return;const left=rail.scrollLeft;rail.innerHTML=platformMarkup();rail.scrollLeft=left;const controls=root.querySelector('.kg-sh-region-controls');if(controls){controls.outerHTML=regionControls();}localizeInterfaceMarkup(root.querySelector('.kg-sh-platforms'));}
   function regionControls(){const codes=[...new Set([region,...regions.map(x=>x.iso_3166_1),'PL','UA','DE','GB','US'])];return `<div class="kg-sh-region-controls"><label>${esc(uiText('Страна'))} <select data-sh-region>${codes.map(c=>`<option value="${esc(c)}" ${c===region?'selected':''}>${esc(countryLabel(c))}</option>`).join('')}</select></label><button type="button" data-sh-mode ${networkOnly(platform)?'disabled':''}>${esc(uiText(mode==='original'?'Оригинальные сериалы':'Доступны для просмотра'))} ↔</button><button type="button" data-sh-auto>${esc(uiText('Авто'))}</button></div>`}
 
+  const penguinId=194764;
+  const penguinOverview=()=>filmLanguage==="ru"
+    ?"Освальд Кобблпот начинает кровавую битву за власть на тёмных улицах разрушенного Готэма после падения криминальной империи Фальконе."
+    :"Oswald Cobblepot begins a bloody battle for power on the dark streets of a devastated Gotham after the fall of Falcone's criminal empire.";
+
+  function seriesOverview(film){
+    const overview=filmSynopsis(film.overview);
+    return overview||(window.KGSeries.rawId(film.id)===penguinId?penguinOverview():'');
+  }
+
   const seedRows=[
-    [194764,'Пингвин','The Penguin','max',0], [94997,'Дом Дракона','House of the Dragon','max',1],
+    [penguinId,'Пингвин','The Penguin','max',0], [94997,'Дом Дракона','House of the Dragon','max',1],
     [136315,'Медведь','The Bear','fx',2], [95480,'Медленные лошади','Slow Horses','apple',3],
     [94605,'Аркейн','Arcane','netflix',4], [126308,'Сёгун','Shōgun','fx',5],
     [76479,'Пацаны','The Boys','prime',6], [70523,'Тьма','Dark','netflix',7], [46648,'Настоящий детектив','True Detective','max',8]
   ];
   const art=new Map(seedRows.map(([id,,,,index])=>[id,`assets/series-hub/reference-${index}.jpg`]));
-  const seeds=()=>seedRows.map(([id,title,original_title,service])=>({...window.KGSeries.normalize({id,title,original_title,adult:false}),_hubService:service,_hubReference:true,overview:id===194764?'Освальд Кобблпот начинает кровавую битву за власть на тёмных улицах разрушенного Готэма после падения криминальной империи Фальконе.':''}));
+  const seeds=()=>seedRows.map(([id,title,original_title,service])=>({...window.KGSeries.normalize({
+        id,
+        title:filmLanguage==="en"?original_title:title,
+        original_title,
+        adult:false
+    }),_hubService:service,_hubReference:true,overview:id===penguinId?penguinOverview():''}));
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=(name,size=16)=>{
     const paths={star:'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8l-6.2 3.3L7 14.2 2 9.3l6.9-1z',chevron:'M9 5l7 7-7 7',info:'M12 8h.01M11 11h1v6m10-5a10 10 0 1 1-20 0 10 10 0 0 1 20 0',calendar:'M7 2v4m10-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2',filter:'M3 4h18l-7 8v7l-4 2v-9z',spark:'M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z',grid:'M3 3h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4zM3 10h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4zM3 17h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4z'};
@@ -61,7 +76,7 @@
   };
   const dateKey=(date=new Date())=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const dayAfter=(day,offset)=>dateKey(new Date(new Date(day+'T12:00:00').getTime()+offset*DAY));
-  const plural=(count,forms)=>uiText(forms[count%100>=11&&count%100<=14?2:count%10===1?0:count%10>=2&&count%10<=4?1:2],{count});
+  const plural=(count,forms)=>uiCountText(count,...forms);
   const seasons=f=>Number(f.number_of_seasons)>0?plural(Number(f.number_of_seasons),['{count} сезон','{count} сезона','{count} сезонов']):'—';
   const episodes=f=>Number(f.number_of_episodes)>0?plural(Number(f.number_of_episodes),['{count} серия','{count} серии','{count} серий']):'—';
   const title=f=>f.title||f.name||uiText('Сериал');
@@ -100,12 +115,12 @@
   let heroFrame=0,heroKey='';
   let data={hero:null,popular:[],premieres:[],schedule:[],top:[]},allShows=new Map();
   const heading=(text,aside='')=>`<div class="kg-sh-heading"><h3>${esc(uiText(text))}</h3>${aside}</div>`;
-  const badge=f=>`<span class="kg-sh-score">${icon('star',11)} ${Number(f.vote_average)>0?Number(f.vote_average).toFixed(1):'—'}</span>`;
+  const badge=f=>`<span class="kg-sh-score">${icon('star',11)} ${Number(f.vote_average)>0?interfaceRatingFormat.format(Number(f.vote_average)):'—'}</span>`;
   function bookmark(f){return kgBookmarkButton(f);}
   function remember(shows){for(const f of shows)if(f?.id)allShows.set(String(f.id),f);}
   function heroMarkup(f,{label='Выбор Moven'}={}){
     if(!f)return `<div class="kg-sh-hero" data-sh-hero hidden></div>`;
-    return `<div class="kg-sh-hero" data-sh-hero data-service="${service(f)}"><button type="button" class="kg-sh-showcase-ribbon" data-sh-open="${f.id}" aria-label="${esc(uiText('Открыть сериал {title}',{title:title(f)}))}"><span><i></i><b>${esc(uiText(label))} · ${esc(serviceLabel(f))}</b></span>${icon('spark',13)}</button><div class="kg-sh-hero-card" data-sh-open="${f.id}"><div class="kg-sh-parallax"><div class="kg-sh-bg-layer is-active" style="background-image:url('${esc(heroImage(f))}')"></div><div class="kg-sh-bg-layer"></div></div><div class="kg-sh-darkness"></div><div class="kg-sh-hero-shade"></div><span class="kg-sh-scroll-cue" aria-hidden="true">↓</span><div class="kg-sh-hero-copy"><div class="kg-sh-content-crossfade"><div class="kg-sh-badges"><span class="kg-sh-exclusive">${esc(uiText(label))}</span><span class="kg-sh-provider" data-sh-hero-platform>${esc(serviceLabel(f))}</span>${badge(f)}<span class="kg-sh-meta-badge">${esc(seasons(f))} · ${esc(episodes(f))}</span><span class="kg-sh-format">${esc(uiText(f.status==='Ended'?'Завершён':'Сериал'))}</span></div><div><h2>${esc(title(f))}</h2><p class="kg-sh-hero-sub">${esc([f.original_title!==title(f)?f.original_title:'',(f.genres||[]).slice(0,3).map(g=>g.name||g).join(', ')].filter(Boolean).join(' · '))}</p></div><p class="kg-sh-synopsis">${esc(f.overview||uiText('Откройте карточку, чтобы узнать больше о сериале.'))}</p><div class="kg-sh-hero-actions"><button type="button" class="kg-sh-primary" data-sh-open="${f.id}">${icon('info',20)}${esc(uiText('О сериале'))}</button>${bookmark(f)}</div></div></div></div></div>`;
+    return `<div class="kg-sh-hero" data-sh-hero data-service="${service(f)}"><button type="button" class="kg-sh-showcase-ribbon" data-sh-open="${f.id}" aria-label="${esc(uiText('Открыть сериал {title}',{title:title(f)}))}"><span><i></i><b>${esc(uiText(label))} · ${esc(serviceLabel(f))}</b></span>${icon('spark',13)}</button><div class="kg-sh-hero-card" data-sh-open="${f.id}"><div class="kg-sh-parallax"><div class="kg-sh-bg-layer is-active" style="background-image:url('${esc(heroImage(f))}')"></div><div class="kg-sh-bg-layer"></div></div><div class="kg-sh-darkness"></div><div class="kg-sh-hero-shade"></div><span class="kg-sh-scroll-cue" aria-hidden="true">↓</span><div class="kg-sh-hero-copy"><div class="kg-sh-content-crossfade"><div class="kg-sh-badges"><span class="kg-sh-exclusive">${esc(uiText(label))}</span><span class="kg-sh-provider" data-sh-hero-platform>${esc(serviceLabel(f))}</span>${badge(f)}<span class="kg-sh-meta-badge">${esc(seasons(f))} · ${esc(episodes(f))}</span><span class="kg-sh-format">${esc(uiText(f.status==='Ended'?'Завершён':'Сериал'))}</span></div><div><h2>${esc(title(f))}</h2><p class="kg-sh-hero-sub">${esc([f.original_title!==title(f)?f.original_title:'',(f.genres||[]).slice(0,3).map(g=>g.name||g).join(', ')].filter(Boolean).join(' · '))}</p></div><p class="kg-sh-synopsis">${esc(seriesOverview(f)||uiText('Откройте карточку, чтобы узнать больше о сериале.'))}</p><div class="kg-sh-hero-actions"><button type="button" class="kg-sh-primary" data-sh-open="${f.id}">${icon('info',20)}${esc(uiText('О сериале'))}</button>${bookmark(f)}</div></div></div></div></div>`;
   }
   function premiereMarkup(f,top=false){
     return `<article class="kg-sh-card kg-sh-premiere" data-sh-card data-sh-id="${f.id}" data-service="${service(f)}"><div class="kg-sh-portrait"><button type="button" class="kg-sh-art-button" data-sh-open="${f.id}" aria-label="${esc(uiText('Открыть сериал {title}',{title:title(f)}))}"><img src="${esc(image(f,true))}" alt="" loading="lazy"></button><span class="kg-sh-ribbon">${esc(uiText(top?'Топ':f._hubReference?'В подборке':Number(f.number_of_seasons)>1?'Новый сезон':'Премьера'))}</span>${bookmark(f)}<div class="kg-sh-poster-foot">${badge(f)}<span class="kg-sh-service">${esc(serviceLabel(f))}</span></div></div><button type="button" class="kg-sh-title" data-sh-open="${f.id}">${esc(title(f))}</button><p class="kg-sh-muted kg-sh-truncate">${esc(seasons(f))}${f.genres?.[0]?' · '+esc(f.genres[0].name||f.genres[0]):''}</p></article>`;
@@ -207,7 +222,7 @@
     }
   });}
   function openSeries(film, opener, options){
-    return window.KGFilmCard.openDialog({...film,_kgGlobalRelated:true},opener,options);
+    return window.KGFilmCard.openDialog({...film,overview:seriesOverview(film),_kgGlobalRelated:true},opener,options);
   }
   function mountDiscovery(host,model){
     const f={...model,original_title:model.originalTitle||model.original_title,vote_average:model.average??model.vote_average,vote_count:model.votes??model.vote_count};

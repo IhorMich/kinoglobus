@@ -40,7 +40,6 @@
     return result;
   }
   const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
-  const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
   const savedSeriesState=()=>({cats:read('series.cats',[]),countries:read('series.countryFilters',[]),year:read('series.year',''),yearTo:read('series.yearTo',''),rmin:read('series.rmin','6'),rmax:read('series.rmax',''),mode:read('series.playMode','filters'),surprise:read('series.surprise','light'),quick:'',theme:''});
   function mount(filmPanel,seriesPanel){
     home=filmPanel;panel=seriesPanel;panel.replaceChildren();panel.className=home.className;panel.classList.add('kg-series-page');
@@ -90,7 +89,13 @@
     saved=records(kind);
     if(enabled){if(!movieCatalog.allows({...film,id}))return false;const {_watchLog,...source}=film;saved[id]={...source,id,media_type:'tv',_tmdbId:rawId(id),savedAt:new Date().toISOString(),...(kind==='watched'?(window.KGWatchEntry?.metadata(_watchLog)||{watchedAt:new Date().toISOString()}):{})};}
     else delete saved[id];
-    write(`kgSeries.${kind}`,saved);
+    try {
+      localStorage.setItem(`kgSeries.${kind}`,JSON.stringify(saved));
+    } catch (error) {
+      // Bookmark callers show a retry message. Watched callers use the saved state.
+      if (kind === "bookmarks") throw error;
+      return !!records(kind)[id];
+    }
     if(kind==='bookmarks')document.querySelectorAll(`[data-kg-bookmark="${id}"]`).forEach(button=>paintBookmarkButton(button,enabled));
     document.dispatchEvent(new CustomEvent(kind==='watched'?'kg:watched-change':'kg-bookmark-change',{detail:{id,enabled,mediaType:'tv'}}));
     return enabled;

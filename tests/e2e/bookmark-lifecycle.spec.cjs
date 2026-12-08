@@ -94,6 +94,7 @@ test("FT-01.10.5 Bookmark lifecycle", async ({page, context}) => {
     });
 
     expect(response.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     await page.waitForFunction(() =>
         typeof window.KGToggleWatched === "function" &&

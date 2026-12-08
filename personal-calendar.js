@@ -163,9 +163,10 @@
     const merged = new Map(current.rows.map(row=>[row.key,row]));
     if (movies.status === "fulfilled" && movies.value) {
       for (const film of movies.value.results.filter(movieCatalog.allows)) {
-        if (!film.release_date || film.release_date < start || film.release_date > end) continue;
+        const date = film.release_date;
+        if (!date || date < start || date > end || key(fromKey(date)) !== date) continue;
         merged.set(`movie:${film.id}`,{key:`movie:${film.id}`,kind:"movie",id:film.id,title:film.title,
-          date:film.release_date,poster:film.poster_path,backdrop:film.backdrop_path,film});
+          date,poster:film.poster_path,backdrop:film.backdrop_path,film});
       }
       current.movie = current.movie < Math.min(500,movies.value.total_pages || 0) ? current.movie+1 : 0;
     }

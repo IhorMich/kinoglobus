@@ -81,7 +81,7 @@ const state={mood:"wine",runtime:"any",films:[],shown:4,loading:false,loadedKey:
     box.innerHTML=moodFilmLayout==="grid"?deps.moodFilmGrid(visible,"mood"):visible.map(f=>{
       const target=`mood-film-detail-${f.id}`,detail=f.detail||{},year=(f.release_date||"").slice(0,4);
       return `<article class="flex flex-col gap-2 p-3 rounded-xl bg-surface-panel shadow-md"><div class="kg-bookmark-row"><button type="button" class="flex items-center gap-3 text-left" data-mood-film="${f.id}" data-detail-target="${target}">
-<span class="relative w-16 h-24 shrink-0 rounded-lg overflow-hidden bg-surface-container-lowest">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="Постер «${esc(f.title||f.original_title)}»" src="${poster(f.poster_path)}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-primary-container">movie</span>'}<span class="absolute bottom-1 left-1 px-1 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${Number(f.vote_average||0).toFixed(1)}</span></span>
+<span class="relative w-16 h-24 shrink-0 rounded-lg overflow-hidden bg-surface-container-lowest">${f.poster_path?`<img class="w-full h-full object-cover" loading="lazy" alt="Постер «${esc(f.title||f.original_title)}»" src="${poster(f.poster_path)}">`:'<span class="material-symbols-outlined w-full h-full flex items-center justify-center text-primary-container">movie</span>'}<span class="absolute bottom-1 left-1 px-1 rounded bg-canvas-obsidian/85 text-primary font-micro-caption text-micro-caption font-bold">★ ${interfaceRatingFormat.format(Number(f.vote_average||0))}</span></span>
 <span class="min-w-0 flex-1"><span class="block font-micro-caption text-micro-caption text-text-muted">${year}${detail.runtime?` · ${uiText("{minutes} мин", {minutes: detail.runtime})}`:""}</span><span class="block font-headline-sm text-headline-sm text-on-surface font-semibold">${esc(f.title||f.original_title||"Фильм")}</span><span class="block font-body-sm text-body-sm text-text-muted line-clamp-2 mt-1">${esc(detail.overview||f.overview||"Описание пока недоступно.")}</span><span class="block font-micro-caption text-micro-caption text-primary-container mt-1">Трейлер и подробности</span></span></button></div><div id="${target}"></div></article>`;
     }).join("");
     const more=activeElement(root,"[data-mood-more]");
@@ -208,6 +208,11 @@ const state={mood:"wine",runtime:"any",films:[],shown:4,loading:false,loadedKey:
     const token=++state.token,key=state.mood;
     state.loading=true;renderFilms(root,deps);
     const error=activeElement(root,"[data-mood-error]"),retry=activeElement(root,"[data-mood-retry]");if(error){error.hidden=true;error.textContent="";}if(retry)retry.hidden=true;
+    const showLoadError=message=>{
+      if(error){error.textContent=message;error.hidden=false;}
+      if(retry)retry.hidden=false;
+    };
+    const loadFailure=series?"Не удалось загрузить сериалы. Попробуйте ещё раз.":"Не удалось загрузить фильмы. Попробуйте ещё раз.";
     if(!deps.hasKey()){state.loading=false;renderFilms(root,deps);if(error){error.textContent=uiText("Добавьте ключ TMDB на экране «Глобус», чтобы загружать подборки.");error.hidden=false;}return;}
     const mix=a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;};
     try{
@@ -228,7 +233,9 @@ const state={mood:"wine",runtime:"any",films:[],shown:4,loading:false,loadedKey:
         });
         if(!jobs.length){
           const bad=firsts.find(r=>r.status==="rejected");
-          throw bad?bad.reason:new Error(uiText(series?"Для этого настроения сериалов не нашлось.":"Для этого настроения фильмов не нашлось."));
+          if(bad)throw bad.reason;
+          showLoadError(uiText(series?"Для этого настроения сериалов не нашлось.":"Для этого настроения фильмов не нашлось."));
+          return;
         }
         state.jobs=mix(jobs);state.totalPages=state.jobs.length;state.page=0;
       }
@@ -256,12 +263,12 @@ const state={mood:"wine",runtime:"any",films:[],shown:4,loading:false,loadedKey:
       }
       state.loadedKey=key;
       if(!deps.series&&attempted&&!state.films.length&&detailFailures===attempted){
-        throw new Error(uiText("Не удалось получить хронометраж из TMDB. Проверьте API-ключ и подключение."));
+        showLoadError(uiText("Не удалось получить хронометраж из TMDB. Проверьте API-ключ и подключение."));
+        return;
       }
       renderFilms(root,deps);
     }catch(e){
-      if(token!==state.token)return;
-      if(error){error.textContent=uiText(e.message||(series?"Не удалось загрузить сериалы. Попробуйте ещё раз.":"Не удалось загрузить фильмы. Попробуйте ещё раз."));error.hidden=false;}if(retry)retry.hidden=false;
+      if(token===state.token)showLoadError(tmdbRequestErrorText([e],loadFailure));
     }finally{
       if(token===state.token){
         state.loading=false;renderFilms(root,deps);

@@ -9,17 +9,27 @@
 
   // ---------- TMDB: поиск фильмов и людей (кэш в localStorage) ----------
   const LS="kgoDesignCache3",reg={};
-  let disk={};try{disk=JSON.parse(localStorage.getItem(LS)||"{}");}catch(e){}
-  const save=()=>{try{localStorage.setItem(LS,JSON.stringify(disk));}catch(e){}};
+  const cacheKey=()=>filmLocale==="ru-RU"?LS:LS+":"+filmLocale;
+  let disk=null;
+  function loadDisk(){
+    if(disk!==null)return disk;
+    try{
+      const cached=JSON.parse(localStorage.getItem(cacheKey())||"{}");
+      disk=cached&&typeof cached==="object"&&!Array.isArray(cached)?cached:{};
+    }catch(e){disk={};}
+    return disk;
+  }
+  const save=()=>{try{localStorage.setItem(cacheKey(),JSON.stringify(disk));}catch(e){}};
   if(!document.getElementById("kgo-design-style")){const st=document.createElement("style");st.id="kgo-design-style";st.textContent='[id^="oscar-kgo-detail-"]:not(:empty){margin-top:.5rem}';document.head.appendChild(st);}
   const hasKey=()=>typeof apiKey!=="undefined"&&!!apiKey;
   async function tmdb(path,params){
-    const q=new URLSearchParams({api_key:apiKey,language:"ru-RU",include_adult:"false",...params});
+    const q=new URLSearchParams({api_key:apiKey,language:filmLocale,include_adult:"false",...params});
     const r=await movieCatalog.request("https://api.themoviedb.org/3/"+path+"?"+q);
     if(!r.ok)throw new Error("TMDB "+r.status);
     return r.json();
   }
   async function findFilm(k){
+    const disk=loadDisk();
     if(disk["f"+k])return disk["f"+k];
     const [query,year]=F[k];
     let r=((await tmdb("search/movie",{query,primary_release_year:year})).results||[])[0];
@@ -29,6 +39,7 @@
     disk["f"+k]=f;save();return f;
   }
   async function findPerson(k){
+    const disk=loadDisk();
     if(disk["p"+k]!==undefined)return disk["p"+k];
     const r=((await tmdb("search/person",{query:PEOPLE[k]})).results||[])[0];
     disk["p"+k]=r?{id:r.id,profile_path:r.profile_path||"",name:r.name||PEOPLE[k]}:null;save();return disk["p"+k];
@@ -47,7 +58,7 @@
         }
         const r=root.querySelector(`[data-kgo-rate="${k}"]`);
         if(r&&Number(f.vote_average)>0){
-          r.textContent="★ "+Number(f.vote_average).toFixed(1)+(r.hasAttribute("data-kgo-rate-compact")?"":" TMDB");
+          r.textContent="★ "+interfaceRatingFormat.format(Number(f.vote_average))+(r.hasAttribute("data-kgo-rate-compact")?"":" TMDB");
           r.hidden=false;
         }
       }catch(e){console.warn("[Moven] oscar-design:",k,e);}
@@ -199,12 +210,32 @@
     animRow("heron","Оскар 2024","Studio Ghibli","Мальчик и птица","Новый фильм Миядзаки и второй «Оскар» Ghibli в этой категории.")+
     `</div>`);
 
+  const directorFilmsEnglish = Object.freeze({
+  "cuaron": "Gravity, Roma",
+  "inarritu": "Birdman, The Revenant",
+  "nolan": "Oppenheimer",
+  "pta": "One Battle After Another",
+  "ford": "The Informer, The Grapes of Wrath",
+  "wyler": "Ben-Hur, The Best Years of Our Lives",
+  "capra": "It Happened One Night",
+  "spielberg": "Schindler's List, Saving Private Ryan",
+  "eastwood": "Unforgiven, Million Dollar Baby",
+  "lean": "The Bridge on the River Kwai, Lawrence of Arabia",
+  "scorsese": "The Departed",
+  "bong": "Parasite"
+});
   function person(k,name,badge,films){
-    return `<div data-kgo-person-card role="button" tabindex="0" class="bg-surface-panel rounded-xl p-2.5 flex flex-col items-center text-center shadow-md w-[108px] shrink-0 cursor-pointer"><div data-kgo-person="${k}" class="w-14 h-14 rounded-full overflow-hidden bg-surface-container-highest mb-2 flex items-center justify-center text-text-muted"><span data-kgo-ph class="material-symbols-outlined">person</span></div><h5 class="font-label-sm text-label-sm text-on-surface font-bold leading-tight">${interfaceLanguage==="en"?esc(PEOPLE[k]):uiText(name)}</h5><span class="font-micro-caption text-micro-caption text-primary mt-1 font-bold">${uiText(badge)}</span><span class="font-micro-caption text-micro-caption text-text-muted">${uiText(films)}</span></div>`;
+    return `<div data-kgo-person-card role="button" tabindex="0" class="bg-surface-panel rounded-xl p-2.5 flex flex-col items-center text-center shadow-md w-[108px] shrink-0 cursor-pointer"><div data-kgo-person="${k}" class="w-14 h-14 rounded-full overflow-hidden bg-surface-container-highest mb-2 flex items-center justify-center text-text-muted"><span data-kgo-ph class="material-symbols-outlined">person</span></div><h5 class="font-label-sm text-label-sm text-on-surface font-bold leading-tight">${interfaceLanguage==="en"?esc(PEOPLE[k]):uiText(name)}</h5><span class="font-micro-caption text-micro-caption text-primary mt-1 font-bold">${uiText(badge)}</span><span class="font-micro-caption text-micro-caption text-text-muted">${esc(
+        filmLanguage==="en"
+          ? directorFilmsEnglish[k]||films
+          : filmLanguage==="ru"
+            ? films
+            : uiText(films)
+    )}</span></div>`;
   }
   const dirs=sec("dir",
     head("movie_edit","Режиссёры-триумфаторы","Рекорд по «Оскарам» за режиссуру у Джона Форда: четыре статуэтки")+
-    `<div class="flex gap-space-xs overflow-x-auto pb-1">${person("cuaron","А. Куарон","2 Оскара","Гравитация, Рома")}${person("inarritu","А. Иньярриту","2 подряд","Бёрдмэн, Выживший")}${person("nolan","К. Нолан","Оскар 2024","Оппенгеймер")}${person("pta","П. Т. Андерсон","Оскар 2026","One Battle After Another")}${person("ford","Джон Форд","4 Оскара","Осведомитель, Гроздья гнева")}${person("wyler","Уильям Уайлер","3 Оскара","Бен-Гур, Лучшие годы нашей жизни")}${person("capra","Фрэнк Капра","3 Оскара","Это случилось однажды ночью")}${person("spielberg","С. Спилберг","2 Оскара","Список Шиндлера, Спасти рядового Райана")}${person("eastwood","Клинт Иствуд","2 Оскара","Непрощённый, Малышка на миллион")}${person("lean","Дэвид Лин","2 Оскара","Мост через реку Квай, Лоуренс Аравийский")}${person("scorsese","М. Скорсезе","Оскар 2007","Отступники")}${person("bong","Пон Чжун Хо","Оскар 2020","Паразиты")}</div>`);
+    `<div class="flex gap-space-xs overflow-x-auto pb-1">${person("cuaron","А. Куарон","2 Оскара","Гравитация, Рома")}${person("inarritu","А. Иньярриту","2 подряд","Бёрдмэн, Выживший")}${person("nolan","К. Нолан","Оскар 2024","Оппенгеймер")}${person("pta","П. Т. Андерсон","Оскар 2026","One Battle After Another")}${person("ford","Джон Форд","4 Оскара","Осведомитель, Гроздья гнева")}${person("wyler","Уильям Уайлер",uiText("{count} Оскара",{count:3}),"Бен-Гур, Лучшие годы нашей жизни")}${person("capra","Фрэнк Капра",uiText("{count} Оскара",{count:3}),"Это случилось однажды ночью")}${person("spielberg","С. Спилберг","2 Оскара","Список Шиндлера, Спасти рядового Райана")}${person("eastwood","Клинт Иствуд","2 Оскара","Непрощённый, Малышка на миллион")}${person("lean","Дэвид Лин","2 Оскара","Мост через реку Квай, Лоуренс Аравийский")}${person("scorsese","М. Скорсезе",uiText("Оскар {year}",{year:2007}),"Отступники")}${person("bong","Пон Чжун Хо",uiText("Оскар {year}",{year:2020}),"Паразиты")}</div>`);
 
   function clubRow0(k,n,title,sub,score,full){
     return `<div ${open(k,k)} class="bg-surface-panel rounded-xl p-3 shadow-md flex items-center justify-between cursor-pointer"><div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center font-bold font-headline-sm text-primary shrink-0">${n}</div><div class="flex flex-col min-w-0"><h5 class="font-label-md text-label-md text-on-surface font-bold truncate">${featuredTitle(k,title,true)}</h5><span class="font-micro-caption text-micro-caption text-text-muted truncate">${uiText(sub)}</span></div></div><span class="px-2 py-1 rounded ${full?"bg-secondary-container/50 text-secondary":"bg-surface-container-high text-on-surface-variant"} font-micro-caption text-micro-caption font-bold shrink-0">${score}</span></div>`;

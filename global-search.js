@@ -95,15 +95,29 @@
       <button type="button" class="kgs-icon-button" data-kgs-history-delete="${index}" aria-label="${label("Удалить из истории поиска {query}",{query:entry})}">${icon("close")}</button>
     </div>`).join("");
   }
-  function status(heading,description=""){
-    results.innerHTML=`<div class="kgs-status"><h2>${label(heading)}</h2>${description?`<p>${label(description)}</p>`:""}</div>`;
+  function status(heading,description="",retry=false){
+    results.innerHTML=`<div class="kgs-status"><h2>${label(heading)}</h2>${description?`<p>${label(description)}</p>`:""}${retry?`<button type="button" data-kgs-retry>${label("Повторить")}</button>`:""}</div>`;
   }
+  class SearchRequestError extends Error {}
+
   async function tmdb(path,query,signal){
     const url=new URL(`https://api.themoviedb.org/3/search/${path}`);
     url.search=new URLSearchParams({api_key:apiKey,language:path==="person"?(interfaceLanguage==="en"?"en-US":"ru-RU"):filmLocale,query,page:"1"});
-    const response=await movieCatalog.request(url,{signal});
-    if(!response.ok)throw new Error(response.status===401?uiText("Ключ TMDB не принят. Проверьте его в настройках."):uiText("Ошибка TMDB ({status}).",{status:response.status}));
-    return response.json();
+    let response;
+    try{
+      response=await movieCatalog.request(url,{signal});
+    }catch(error){
+      if(signal?.aborted)throw error;
+      throw new SearchRequestError(uiText("Не удалось подключиться к TMDB. Проверьте соединение и повторите поиск."));
+    }
+    if(!response.ok)throw new SearchRequestError(response.status===401?uiText("Ключ TMDB не принят. Проверьте его в настройках."):uiText("Ошибка TMDB ({status}).",{status:response.status}));
+    try{
+      const data=await response.json();
+      if(Array.isArray(data?.results))return data;
+    }catch(error){
+      if(signal?.aborted)throw error;
+    }
+    throw new SearchRequestError(uiText("Не удалось получить корректные данные TMDB. Повторите поиск."));
   }
   function art(path,fallback){
     const poster=image(path);
@@ -149,18 +163,20 @@
     const answers=await Promise.allSettled(endpoints.map(path=>tmdb(path,query,controller.signal)));
     if(controller.signal.aborted||root.hidden)return;
     request=null;
-    if(answers.every(answer=>answer.status==="rejected")){
-      status(answers[0].reason?.message||"Не удалось выполнить поиск.");
-      return;
-    }
     const normalized=normalize(query);
     matches=answers.flatMap((answer,index)=>{
       if(answer.status!=="fulfilled")return [];
       const kind=endpoints[index]==="person"?"person":"media";
-      return (answer.value.results||[]).map(item=>({...item,kind}));
+      return answer.value.results.map(item=>({...item,kind}));
     }).map(item=>({...item,rank:matchRank(item,normalized)}))
       .sort((a,b)=>b.rank-a.rank||(Number(b.popularity)||0)-(Number(a.popularity)||0))
       .map(item=>item.kind==="media"?localizeFilmListItem(item):item);
+    const failure=answers.find(answer=>answer.status==="rejected");
+    if(!matches.length&&failure){
+      const error=failure.reason;
+      status(error instanceof SearchRequestError?error.message:"Не удалось выполнить поиск.","",true);
+      return;
+    }
     renderResults();
   }
   function schedule(immediate=false){
@@ -232,10 +248,10 @@
     lastFocus?.focus?.();
     lastFocus=null;
   }
-  function open(){
+  function open(opener=document.activeElement){
     if(!root.hidden)return;
     window.KGFilmCard.stopTrailers();
-    lastFocus=document.activeElement;
+    lastFocus=opener;
     previousOverflow=document.body.style.overflow;
     document.body.style.overflow="hidden";
     input.value="";
@@ -253,7 +269,13 @@
     rememberQuery();
     input.blur();
     if(item.kind==="person")window.KGOpenPersonProfile?.(item.id,item.name,roles[item.known_for_department]||"Кинематографист",opener);
-    else window.KGFilmCard.openDialog({...item,_kgGlobalRelated:true},opener);
+    else window.KGFilmCard.openDialog({...item,_kgGlobalRelated:true},opener,{
+      resolveOpener:()=>input,
+      onRestricted:()=>{
+        matches=matches.filter(result=>result.kind==="person"||result.id!==item.id);
+        if(!root.hidden)renderResults();
+      }
+    });
   }
   results.addEventListener("error",event=>{if(event.target.tagName==="IMG")event.target.remove();},true);
   root.addEventListener("click",event=>{
@@ -265,6 +287,7 @@
     else if(button.hasAttribute("data-kgs-notifications"))window.KGReleaseFollow.openCalendar();
     else if(button.hasAttribute("data-kgs-clear")){input.value="";schedule();input.focus();}
     else if(button.hasAttribute("data-kgs-voice"))startVoice();
+    else if(button.hasAttribute("data-kgs-retry")){schedule(true);input.focus({preventScroll:true});}
     else if(kgsFilter){
       filter=kgsFilter;
       root.querySelectorAll("[data-kgs-filter]").forEach(tab=>tab.setAttribute("aria-pressed",String(tab===button)));
@@ -287,7 +310,8 @@
   });
   input.addEventListener("input",()=>schedule());
   document.addEventListener("click",event=>{
-    if(event.target.closest("[data-kg-search-open]")){event.preventDefault();open();}
+    const opener=event.target.closest("[data-kg-search-open]");
+    if(opener){event.preventDefault();open(opener);}
   });
   document.addEventListener("keydown",event=>{
     if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="k"){event.preventDefault();open();return;}

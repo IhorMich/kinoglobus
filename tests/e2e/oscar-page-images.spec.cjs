@@ -458,7 +458,7 @@ async ({page,context}) => {
 
     await expect(rating).toBeVisible();
 
-    await expect(rating).toHaveText("★ 8.4");
+    await expect(rating).toHaveText("★ 8,4");
 
     pass("06 Rating badge displayed after hydration");
 

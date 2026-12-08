@@ -347,40 +347,49 @@
 
   window.KGOpenDemoProfile = () => openProfile();
   window.KGProfileNickname = () => profile?.handle || "";
-  window.KGStartDemoSession = async (message,name="") => {
+  window.KGStartDemoSession = async (message, name = "", beforeOpen = () => true) => {
     const opening = ++sessionId;
     const displayName = name.trim();
     await profileWrites.catch(()=>{});
-    const saved = await window.KGProfileStorage.read();
-    if (opening !== sessionId) return;
+    let saved;
+    try {
+      saved = await window.KGProfileStorage.readStrict();
+    } catch {
+      return false;
+    }
+    if (opening !== sessionId) return false;
     const sameProfile = typeof saved?.name === "string" &&
       (!displayName || [saved.name,saved.registrationName].includes(displayName));
     const bio = "";
-    profile = {
+    const nextProfile = {
       name:displayName || uiText("Александр Воронов"),
       registrationName:displayName,
       handle:displayName ? "" : "@voronov_cinema",
       bio,status:"",privatePage:true,
       ...(sameProfile ? saved : {})
     };
-    if ([demoBio,uiText(demoBio)].includes(profile.status)) profile.status = "";
-    if ([demoBio,uiText(demoBio)].includes(profile.bio)) profile.bio = "";
+    if ([demoBio,uiText(demoBio)].includes(nextProfile.status)) nextProfile.status = "";
+    if ([demoBio,uiText(demoBio)].includes(nextProfile.bio)) nextProfile.bio = "";
     if ([
       "assets/interface/profile-page-01.jpg",
       "assets/interface/profile-editor-06.jpg",
       "assets/interface/default-avatar.svg"
-    ].includes(profile.avatar)) profile.avatar = "";
+    ].includes(nextProfile.avatar)) nextProfile.avatar = "";
 
-    if (profile.city === "Париж / Санкт-Петербург") profile.city = "";
-    if (Array.isArray(profile.badges)) profile.badges = profile.badges.filter(badge=>!demoBadges.has(badge));
-    if (!Number.isFinite(profile.joinedAt) || profile.joinedAt <= 0) {
-      profile.joinedAt = Date.now();
-      const firstProfile = profile;
-      profileWrites = profileWrites.catch(()=>{}).then(()=>window.KGProfileStorage.write(firstProfile));
-      await profileWrites.catch(()=>{});
-      if (opening !== sessionId) return;
+    if (nextProfile.city === "Париж / Санкт-Петербург") nextProfile.city = "";
+    if (Array.isArray(nextProfile.badges)) nextProfile.badges = nextProfile.badges.filter(badge=>!demoBadges.has(badge));
+    if (!Number.isFinite(nextProfile.joinedAt) || nextProfile.joinedAt <= 0) {
+      nextProfile.joinedAt = Date.now();
+      profileWrites = window.KGProfileStorage.write(nextProfile);
+      try {
+        await profileWrites;
+      } catch {
+        return false;
+      }
     }
+    if (opening !== sessionId || !beforeOpen()) return false;
+    profile = nextProfile;
     syncProfileAvatar();
-    openProfile(message);
+    return openProfile(message);
   };
 })();

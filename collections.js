@@ -439,8 +439,12 @@ function curatedAvailableFilms(theme,meta){
   return theme.films.filter(film=>(!checked||checked.has(film.id))&&movieCatalog.allows(film));
 }
 
+function localizedCuratedFilm(film) {
+  return {...localizeFilmListItem(film), overview:editorialMovieOverview(film)};
+}
+
 async function loadCuratedTheme(theme, force) {
-  if (!apiKey) return curatedData(curatedAvailableFilms(theme,META[theme.id]).map(localizeFilmListItem));
+  if (!apiKey) return curatedData(curatedAvailableFilms(theme,META[theme.id]).map(localizedCuratedFilm));
   const results = await Promise.allSettled(theme.films.map(film =>
     requestTmdb("movie/" + film.id, {language:filmLocale, append_to_response:"translations"}, {fresh:force})
   ));
@@ -450,12 +454,12 @@ async function loadCuratedTheme(theme, force) {
     if (result.reason?.code === "CATALOG_RESTRICTED") return null;
     if (result.status !== "fulfilled" || result.value?.id !== film.id) {
       incomplete = true;
-      return movieCatalog.allows(film) ? localizeFilmListItem(film) : null;
+      return movieCatalog.allows(film) ? localizedCuratedFilm(film) : null;
     }
     const {poster_path, backdrop_path, vote_average, vote_count, popularity} = result.value;
-    const title = selectMovieText(result.value, "title").text;
-    const overview = selectMovieText(result.value, "overview").text;
-    return {...film, title:title || film.title, overview:overview || film.overview, poster_path:poster_path || film.poster_path, backdrop_path:backdrop_path || film.backdrop_path, vote_average, vote_count, popularity};
+    const title = editorialMovieTitle(film, selectMovieText(result.value, "title"));
+    const overview = editorialMovieOverview(film, selectMovieText(result.value, "overview"));
+    return {...film, title, overview, poster_path:poster_path || film.poster_path, backdrop_path:backdrop_path || film.backdrop_path, vote_average, vote_count, popularity};
   });
   return {...curatedData(films.filter(Boolean)), _partial:incomplete};
 }
@@ -575,9 +579,10 @@ async function verifyMovieCollectionPage(t,cc,films){
 async function loadTheme(t,pages,force=false){
   const key=themeDataKey(t,pages),cached=themeDataCache.get(key),now=Date.now();
   if(!force&&cached&&now-cached.ts<DAY_MS)return cached.data;
-  if(!force&&(themeRetryAfter.get(key)||0)>now){
+  const backoff=themeRetryAfter.get(key);
+  if(!force&&backoff?.until>now){
     if(cached)return {...cached.data,_stale:true};
-    throw new Error("Подборка временно недоступна для обновления.");
+    throw backoff.error;
   }
   const active=themeInflight.get(key);
   if(active){
@@ -705,7 +710,7 @@ async function loadTheme(t,pages,force=false){
       if(pages>1)themeDataCache.set(themeDataKey(t,1),{data:aggregate(parts.filter(x=>x.p===1)),ts:refreshedAt,date});
       return data;
     }catch(error){
-      themeRetryAfter.set(key,Date.now()+15*60*1000);
+      themeRetryAfter.set(key,{until:Date.now()+15*60*1000,error});
       if(cached){console.warn(`[Moven] Обновление подборки «${t.name}» не удалось; показываем сохранённые данные.`,error);return {...cached.data,_stale:true};}
       throw error;
     }
@@ -795,7 +800,7 @@ window.KGSeriesCalendar.mount(seriesCalendar,()=>showView("series-collections"))
 const seriesGold=document.createElement("section");
 seriesGold.className="kg-gold";seriesGold.hidden=true;
 seriesCalendar.after(seriesGold);
-window.KGSeriesGold.mount(seriesGold,{onBack:()=>showView("series-collections"),onWinner:presentSeriesWinner});
+window.KGSeriesGold.mount(seriesGold,{onBack:()=>showView("series-collections"),onWinner:presentSeriesWinner,onNotice:(message,kind)=>toast(message,kind)});
 
 const vc=document.createElement("div");vc.id="view-collections";
 vc.className="flex flex-col w-full px-gutter-mobile gap-space-lg select-none";vc.style.display="none";
@@ -1131,7 +1136,7 @@ function posterTile(film,buttonAttributes,posterBadge=""){
   const score=Number(film.vote_average)||0;
   return `<button type="button" ${buttonAttributes} class="kg-film-grid-tile">
     <span class="kg-film-grid-poster">${collectionPoster(film,"w342")}
-    ${posterBadge}${score?`<span class="kg-film-grid-score">${score.toFixed(1)}</span>`:""}</span>
+    ${posterBadge}${score?`<span class="kg-film-grid-score">${interfaceRatingFormat.format(score)}</span>`:""}</span>
     <span class="kg-film-grid-title">${title}</span>
   </button>`;
 }
@@ -1182,8 +1187,10 @@ function catalogCount(t,meta) {
   return count===undefined ? "—" : t.series ? seriesCollectionCount(count) : collectionFilmCount(count);
 }
 function collectionExampleNames(t,meta) {
-  const source=t.films?curatedAvailableFilms(t,meta):(meta?.previewLocale===filmLocale?meta.titles:null)||[];
-  const live=source.slice(0,3).map(f=>filmLanguage==="original" ? f.original_title||f.title : localizeFilmListItem(f).title);
+  const original=filmLanguage==="original";
+  const cachedTitles=original||meta?.previewLocale===filmLocale ? meta?.titles : null;
+  const source=t.films ? curatedAvailableFilms(t,meta) : cachedTitles||[];
+  const live=source.slice(0,3).map(f=>original ? f.original_title?.trim() : localizeFilmListItem(f).title);
   const snapshot=window.KGCollectionExamples?.[t.id]?.[filmLanguage] || [];
   return [...new Set([...live,...snapshot].filter(Boolean))].slice(0,3);
 }
@@ -1223,7 +1230,7 @@ function catalogProgress(card,t,meta) {
   progress.setAttribute("aria-label",label);
 }
 function catalogRating(meta) {
-  return meta?.r ? `★ ${meta.r}` : "—";
+  return meta?.r ? `★ ${interfaceRatingFormat.format(Number(meta.r))}` : "—";
 }
 function catalogGridCover(t,meta) {
   const poster=P(meta?.p,"w342");
@@ -1625,7 +1632,7 @@ function filmItem(f){
   return `<article class="kg-film-list-shell flex flex-col gap-space-sm p-3 rounded-xl bg-surface-panel shadow-md hover:bg-surface-container-low transition-colors">
 <div class="flex gap-space-sm cursor-pointer" role="button" tabindex="0" data-act="open" data-id="${f.id}">
 <div class="kg-film-card-poster relative flex-shrink-0 rounded-lg overflow-hidden bg-surface-container-high">${collectionPoster(f,"w185")}
-<span class="absolute top-1 left-1 px-1 py-0.5 rounded bg-surface-panel/90 text-primary-container font-micro-caption text-micro-caption font-bold">${f.vote_average ? Number(f.vote_average).toFixed(1) : "—"} ★</span></div>
+<span class="absolute top-1 left-1 px-1 py-0.5 rounded bg-surface-panel/90 text-primary-container font-micro-caption text-micro-caption font-bold">${f.vote_average ? interfaceRatingFormat.format(Number(f.vote_average)) : "—"} ★</span></div>
 <div class="flex flex-col justify-between flex-1 min-w-0"><div class="flex flex-col gap-0.5">
 <div class="flex items-center justify-between"><span class="font-micro-caption text-micro-caption text-text-muted">${fl(f._cc)} ${esc(cname(f._cc))}${y?" • "+y:""}</span><span data-rt="${f.id}" class="font-micro-caption text-micro-caption px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">${series?(f.number_of_seasons?uiText("Сезонов: {count}",{count:f.number_of_seasons}):""):uiText("— мин")}</span></div>
 <h4 class="font-label-lg text-label-lg text-on-surface font-bold truncate">${esc(f.title)}</h4>
@@ -1638,7 +1645,7 @@ function pearlHtml(f,selected=null){
   return `<div class="flex flex-col gap-space-xs"><div class="flex items-center gap-1.5 px-1"><span class="material-symbols-outlined text-[18px] text-primary-container">stars</span><h3 class="font-headline-sm text-headline-sm text-primary font-bold">${uiText("Жемчужина коллекции")}</h3></div>
 <div class="kg-film-list-shell relative overflow-hidden rounded-xl bg-surface-panel p-space-md shadow-xl flex flex-col gap-space-md"><div class="flex gap-space-md cursor-pointer" role="button" tabindex="0" data-act="open" data-id="${f.id}">
 <div class="relative flex-shrink-0 w-28 h-40 rounded-lg overflow-hidden bg-surface-container-high shadow-md">${collectionPoster(f,"w342")}
-<div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-surface-panel/90 backdrop-blur-md text-primary-container font-label-sm text-label-sm font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px]" style="font-variation-settings:'FILL' 1;">star</span>${f.vote_average ? Number(f.vote_average).toFixed(1) : "—"}</div></div>
+<div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-surface-panel/90 backdrop-blur-md text-primary-container font-label-sm text-label-sm font-bold flex items-center gap-0.5"><span class="material-symbols-outlined text-[13px]" style="font-variation-settings:'FILL' 1;">star</span>${f.vote_average ? interfaceRatingFormat.format(Number(f.vote_average)) : "—"}</div></div>
 <div class="flex flex-col justify-between flex-1 min-w-0"><div class="flex flex-col gap-1">
 <div class="flex items-center gap-1.5"><span class="font-micro-caption text-micro-caption px-1.5 rounded bg-surface-container text-on-surface-variant">${fl(f._cc)} ${y}</span><span data-rt="${f.id}" class="font-micro-caption text-micro-caption text-text-muted">${uiText("— мин")}</span></div>
 <h4 class="font-headline-sm text-headline-sm text-on-surface font-bold leading-snug kg-clip2">${esc(f.title)}</h4>
@@ -1796,7 +1803,7 @@ async function openCollection(id,opt){
   if (!opt?.returning) rememberView(destination, id);
   rStop();
   const cached=themeDataCache.get(themeDataKey(t,2));
-  const initial=cached?.data || (t.films ? curatedData(curatedAvailableFilms(t,META[t.id]).map(localizeFilmListItem)) : null);
+  const initial=cached?.data || (t.films ? curatedData(curatedAvailableFilms(t,META[t.id]).map(localizedCuratedFilm)) : null);
   D={t,all:initial?initial.films:[],total:initial?initial.total:0,totals:initial?initial.totals:{},pageLimits:initial?.pageLimits||{},seriesTotalExact:initial?.seriesTotalExact||false,pages:2,cc:"",sort:"rating",shown:collectionPageSize(),selected:null,picked:null};
   const selection=D;
   collectionPreferencesRefreshPending=false;
@@ -1833,10 +1840,8 @@ async function openCollection(id,opt){
       $("cl-films").insertAdjacentHTML("afterbegin",`<p role="status" class="font-micro-caption text-micro-caption text-text-muted">${uiText("Не удалось обновить данные; показана сохранённая подборка.")}</p>`);
       console.error("[Moven] Не удалось обновить подборку:",e);
     }else{
-      const message=esc(uiText(e.message||"Не удалось загрузить подборку."));
-      $("cl-films").innerHTML=t.series
-        ? `<div class="font-body-sm text-body-sm px-1"><p role="alert" class="text-feedback-error">${message}</p>${collectionRetryButton()}</div>`
-        : `<p class="font-body-sm text-body-sm text-feedback-error px-1">${message}</p>`;
+      const message=esc(tmdbRequestErrorText([e]));
+      $("cl-films").innerHTML=`<div class="font-body-sm text-body-sm px-1"><p role="alert" class="text-feedback-error">${message}</p>${collectionRetryButton()}</div>`;
     }
   }
 }
@@ -2743,7 +2748,7 @@ function homeFeatureMarkup(f,d,expandedFilm=null){
   if (isExpanded) return label + selectedFilmHtml(expandedFilm);
   return `${label}
 <div class="relative flex gap-3.5 items-start">
-<div class="kg-day-poster relative shrink-0 rounded-lg overflow-hidden shadow-md bg-surface-container-lowest">${poster}<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary-container font-label-sm text-label-sm font-bold shadow">★ ${rating.toFixed(1)}</span></div>
+<div class="kg-day-poster relative shrink-0 rounded-lg overflow-hidden shadow-md bg-surface-container-lowest">${poster}<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary-container font-label-sm text-label-sm font-bold shadow">★ ${interfaceRatingFormat.format(rating)}</span></div>
 <div class="min-w-0 flex-1">
 <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold leading-snug">${title}</h3>
 ${year?`<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${year}</p>`:""}
@@ -2772,7 +2777,7 @@ function homeFilmCard(f){
   const credit=details&&details.dirs&&details.dirs.length?details.dirs[0]:cname(f._cc);
   const poster=f.poster_path?`<img class="w-full h-full object-cover" src="${P(f.poster_path,"w342")}" alt="${uiText("Постер фильма «{title}»", {title})}" loading="lazy">`:'<span class="material-symbols-outlined text-primary-container text-[32px]">movie</span>';
   return `<div class="relative kg-home-film-wrap"><button type="button" data-home-act="open" data-home-meta="${f.id}" data-id="${f.id}" class="block w-full min-w-0 text-left">
-<span class="kg-home-film-poster rounded-xl mb-1.5 bg-surface-container-lowest">${poster}<span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 font-micro-caption text-micro-caption text-primary-container font-bold">★ ${(Number(f.vote_average)||0).toFixed(1)}</span></span>
+<span class="kg-home-film-poster rounded-xl mb-1.5 bg-surface-container-lowest">${poster}<span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 font-micro-caption text-micro-caption text-primary-container font-bold">★ ${interfaceRatingFormat.format(Number(f.vote_average)||0)}</span></span>
 <span class="font-label-sm text-label-sm font-bold text-on-surface block truncate">${title}</span>
 </button><span class="font-micro-caption text-micro-caption text-on-surface-variant block truncate" data-home-director="${f.id}">${esc(credit)}${year?" · "+year:""}</span></div>`;
 }
@@ -3065,7 +3070,7 @@ async function settleWithLimit(items,limit,work){
 }
 async function refreshAllCollections(forceAll=false){
   const results=await settleWithLimit(catalogThemes,4,async t=>{
-    if (t.films) return themeDataCache.get(themeDataKey(t,2))?.data || curatedData(curatedAvailableFilms(t,META[t.id]).map(localizeFilmListItem));
+    if (t.films) return themeDataCache.get(themeDataKey(t,2))?.data || curatedData(curatedAvailableFilms(t,META[t.id]).map(localizedCuratedFilm));
     const cached=themeDataCache.get(themeDataKey(t,2));
     if(!forceAll&&cached&&cached.date===localDateKey()&&Date.now()-cached.ts<DAY_MS)return cached.data;
     const data=await loadTheme(t,2,true);

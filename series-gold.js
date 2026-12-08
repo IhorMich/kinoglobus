@@ -10,13 +10,14 @@
     return `<span class="kg-gold-image" aria-hidden="true">${icon("movie")}${source?`<img data-gold-image src="${esc(source)}" alt="" decoding="async"${lazy?' loading="lazy"':""}${backup?` data-gold-fallback="${esc(backup)}"`:""}>`:""}</span>`;
   }
   const year=show=>Number(show.first_air_date?.slice(0,4))||0;
-  const score=show=>Number(show.vote_average||0).toFixed(1);
+  const score=show=>interfaceRatingFormat.format(Number(show.vote_average||0));
   const number=value=>new Intl.NumberFormat(interfaceLanguage).format(value);
   const eras=[["all","Все эпохи",0,9999],["classic","До 2000",1,1999],["gold","2000–2015",2000,2015],["recent","С 2016 года",2016,9999]];
   const rank=(a,b)=>Number(b.vote_average)-Number(a.vote_average)||Number(b.vote_count)-Number(a.vote_count)||a.id-b.id;
   const genreOrder=[80,10765,10768,9648,35,18,16,10759,10751,99];
   const milestones=[25,50,100,175,250];
   let root, back, presentWinner, overview, reel, results, highlights, snapshot, generation=0, era="all", genre="all", sort="rating", layout="list", shown=5, phase="", episodePhase="";
+  let notifyGold;
   const metadata=new Map();
   let minis=[], selectedSection="top";
   const roulette={token:0,busy:false,skip:false,spun:false,cancel:null};
@@ -222,8 +223,14 @@
   async function spinSeries(){
     const pool=entries.filter(show=>inEra(show,era));
     if(roulette.busy||!pool.length)return;
-    const fresh=pool.filter(show=>!watched(show));
-    const winner=pick(fresh.length?fresh:pool);
+    const eligible=window.KGViewingPreferences?.filter("roulette",pool)??pool;
+    if(!eligible.length){
+      stopRoulette();
+      notifyGold("Все сериалы из выборки уже просмотрены.","history");
+      return;
+    }
+    const fresh=eligible.filter(show=>!watched(show));
+    const winner=pick(fresh.length?fresh:eligible);
     const others=shuffle(pool.filter(show=>show.id!==winner.id&&show.poster_path));
     const animate=others.length>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
     const winnerIndex=animate?26:0;
@@ -486,8 +493,8 @@
     }
   }
 
-  function mount(panel,{onBack,onWinner}){
-    root=panel;back=onBack;presentWinner=onWinner;
+  function mount(panel,{onBack,onWinner,onNotice}){
+    root=panel;back=onBack;presentWinner=onWinner;notifyGold=onNotice;
     root.innerHTML=`
       <div class="kg-gold-region" data-gold-overview></div>
       <section class="kg-gold-reel" data-gold-reel hidden></section>

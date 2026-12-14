@@ -82,6 +82,10 @@
     info=null;
     denied=null;
     data=null;
+    id('calendar-date').value='';
+    id('calendar-date').min='';
+    id('calendar-date').max='';
+    id('calendar-date').disabled=true;
 
     id('calendar-data').hidden=true;
     id('calendar-rows').replaceChildren();
@@ -699,7 +703,10 @@
 
       if(!window.confirm(
         'Заменить «'+card.title+'» на «'
-        +candidate.title+'»?'
+        +candidate.title+'» на '+day.date+'?'
+        +(day.date===data?.today
+          ?'\n\nВнимание: произведение сегодняшнего дня уже могло быть показано пользователям.'
+          :'')
       ))return;
 
       mutationBusy=true;
@@ -862,6 +869,24 @@
   function render(){
     if(!data)return;
 
+    const picker=id('calendar-date');
+
+    picker.min=data.firstDate||'';
+    picker.max=data.lastDate||'';
+
+    const availableDays=data.days.filter(day=>
+      data.firstDate&&data.lastDate&&
+      day.date>=data.firstDate&&day.date<=data.lastDate
+    );
+
+    picker.disabled=availableDays.length===0;
+
+    if(!availableDays.some(day=>day.date===picker.value)){
+      picker.value=availableDays.some(day=>day.date===data.today)
+        ?data.today
+        :(availableDays[0]?.date||'');
+    }
+
     const media=id('calendar-media').value;
     const category=id('calendar-category').value;
 
@@ -886,6 +911,10 @@
 
       const row=el('tr','');
       row.dataset.date=day.date;
+
+      if(day.date===picker.value){
+        row.classList.add('is-selected');
+      }
 
       if(day.date===data.today){
         row.classList.add('is-today');
@@ -922,11 +951,20 @@
       }else if(day.dateProtected){
         label.append(
           protectionIcon(),
-          el('span','','Защищено')
+          el('span','','Ручные изменения закрыты')
         );
       }else{
         label.classList.add('editable');
-        label.textContent='Доступно для изменений';
+        label.textContent=day.automationProtected
+          ?'Вручную доступно'
+          :'Доступно для изменений';
+
+        if(day.automationProtected){
+          label.append(el(
+            'small','calendar-auto-protected',
+            'Защищено от автоматизации'
+          ));
+        }
       }
 
       cell.append(label);
@@ -1012,7 +1050,8 @@
       ).toISOString().slice(0,10);
 
       return day?.date===expectedDay
-        &&typeof day.dateProtected==='boolean';
+        &&typeof day.dateProtected==='boolean'
+        &&typeof day.automationProtected==='boolean';
     });
   }
 
@@ -1024,6 +1063,7 @@
 
     const current=++generation;
     const selectedMonth=month;
+    id('calendar-date').disabled=true;
     const call=request;
     const onDenied=denied;
 
@@ -1058,12 +1098,21 @@
       if(!valid(result,selectedMonth))throw Error();
 
       data=result;
+
+      const target=typeof jumpToToday==='string'
+        ?jumpToToday
+        :(jumpToToday?data.today:null);
+
+      if(target){
+        id('calendar-date').value=target;
+      }
+
       render();
 
-      if(jumpToToday){
-        const row=document.querySelector(
-          '#calendar-rows tr.is-today'
-        );
+      if(target){
+        const row=Array.from(
+          id('calendar-rows').querySelectorAll('tr')
+        ).find(node=>node.dataset.date===target);
 
         row?.scrollIntoView({
           block:'center',
@@ -1208,17 +1257,40 @@
   link.disabled=false;
   link.onclick=()=>navigate('calendar');
 
+  id('calendar-date').onchange=()=>{
+    if(mutationBusy||!data||view!=='calendar')return;
+
+    const target=id('calendar-date').value;
+
+    if(!dayPattern.test(target)||
+       target<data.firstDate||target>data.lastDate){
+      render();
+      status('Дата находится вне календаря.',true);
+      return;
+    }
+
+    month=target.slice(0,7);
+
+    id('calendar-media').value='all';
+    id('calendar-category').value='all';
+
+    load(target);
+  };
+
   id('calendar-prev').onclick=()=>{
+    if(mutationBusy)return;
     month=moveMonth(month,-1);
     load();
   };
 
   id('calendar-next').onclick=()=>{
+    if(mutationBusy)return;
     month=moveMonth(month,1);
     load();
   };
 
   id('calendar-today').onclick=()=>{
+    if(mutationBusy)return;
     month=(data?.today||today()).slice(0,7);
     id('calendar-media').value='all';
     id('calendar-category').value='all';

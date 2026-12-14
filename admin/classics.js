@@ -38,7 +38,7 @@
   }
 
   function defaultDate(){
-    return dayAfter(new Date().toISOString().slice(0,10),8);
+    return new Date().toISOString().slice(0,10);
   }
 
   function feedback(message,error=false){
@@ -204,7 +204,7 @@
   function render(result){
     data=result;
 
-    id('date').min=dayAfter(result.today,8);
+    id('date').min=result.today;
     id('date').max=dayAfter(result.today,365);
 
     id('current-title').textContent=
@@ -363,7 +363,10 @@
         '. Рейтинг: '+number(preview.rating)+
         '. Голоса: '+number(preview.votes)+
         (item.voteException?'\nИсключение по голосам.':'')+
-        '\nПроизведение будет автоматически закреплено.'
+        '\nПроизведение будет автоматически закреплено.'+
+        (selected.date===data?.today
+          ?'\n\nВнимание: произведение сегодняшнего дня уже могло быть показано пользователям.'
+          :'')
       );
 
       if(!confirmed){

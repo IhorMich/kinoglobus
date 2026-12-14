@@ -457,3 +457,43 @@
     flex-wrap:wrap;
   }
 }
+
+/* Direct calendar date navigation. */
+.calendar-date-control{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  color:#b3c4d2;
+  font-size:12px;
+}
+#calendar-date{
+  color-scheme:dark;
+  min-height:36px;
+  max-width:100%;
+  box-sizing:border-box;
+  background:#0b1521;
+  color:#d5e0e9;
+  border:1px solid #354b5b;
+  border-radius:6px;
+  padding:6px 9px;
+  font:inherit;
+}
+#calendar-date:disabled{
+  opacity:.45;
+}
+.calendar-table tr.is-selected{
+  outline:1px solid #43edcc;
+  outline-offset:-1px;
+}
+.legend-dot.automation{
+  background:#d9b976;
+}
+.calendar-auto-protected{
+  display:block;
+  color:#d9b976;
+  font-size:11px;
+}
+.calendar-position-status{
+  flex-wrap:wrap;
+}

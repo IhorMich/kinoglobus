@@ -1,7 +1,7 @@
 'use strict';
 window.MovenHistory=(()=>{
  let active=null;
- const names={'automation.settings':'Настройки автоматизации','automation.run':'Ручной запуск','calendar.pin':'Закрепление','calendar.unpin':'Открепление','calendar.replace':'Замена','calendar.classic':'Мировая классика','policy.activate':'Активация правил','policy.save_draft':'Черновик правил'};
+ const names={'automation.settings':'Настройки автоматизации','automation.run':'Ручной запуск','calendar.pin':'Закрепление','calendar.unpin':'Открепление','calendar.replace':'Замена','calendar.classic':'Мировая классика','calendar.editorial':'Редакторское назначение','policy.activate':'Активация правил','policy.save_draft':'Черновик правил'};
  const media={movie:'Фильм',tv:'Сериал'};
  const on=v=>v===true?'вкл.':v===false?'выкл.':'—';
  function clear(){if(active)active.root.replaceChildren();active=null}
@@ -39,6 +39,16 @@ window.MovenHistory=(()=>{
     if(d.date)info.push(d.date);
     if(d.previousId||d.replacementId)info.push((d.previousTitle||('#'+d.previousId))+' → '+(d.replacementTitle||('#'+d.replacementId)));
     else if(d.id)info.push('TMDB #'+d.id);
+    for(const prefix of ['previous','replacement']){
+     if(d[prefix+'OriginalTitle']&&
+        d[prefix+'OriginalTitle']!==d[prefix+'Title']){
+      info.push(d[prefix+'OriginalTitle']);
+     }
+    }
+
+    if(d.reason)info.push('Причина: '+d.reason);
+    if(d.previousReason)info.push('Прежняя причина: '+d.previousReason);
+    if(d.exception===true)info.push('Рейтинговое исключение');
     if(d.category)info.push('Категория '+d.category);
     if(feed==='changes')info.push(item.kind);
     if(item.kind==='policy.activate')info.push('Заменено '+(d.replaced??'—')+' · Добавлено '+(d.added??'—'));

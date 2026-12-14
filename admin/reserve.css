@@ -263,3 +263,36 @@
     flex-basis:100%;
   }
 }
+
+
+/* Vertical editorial selection posters */
+
+.admin-dashboard .reserve-work .reserve-thumb{
+  position:relative;
+  flex:0 0 54px;
+  width:54px;
+  height:81px;
+  min-width:54px;
+  aspect-ratio:2/3;
+  overflow:hidden;
+  border-radius:5px;
+  background:#0b1521;
+}
+
+.admin-dashboard .reserve-work .reserve-thumb img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.admin-dashboard .reserve-work .reserve-thumb:empty::after{
+  content:'Нет постера';
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-content:center;
+  text-align:center;
+  padding:4px;
+  color:#8299ac;
+  font-size:9px;
+}

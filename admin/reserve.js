@@ -79,7 +79,7 @@
   }
 
   function imagePath(item){
-    return [item.backdropPath,item.posterPath].find(
+    return [item.posterPath].find(
       value=>typeof value==='string'
         &&/^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(value)
     );

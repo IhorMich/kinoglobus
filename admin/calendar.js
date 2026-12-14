@@ -368,7 +368,7 @@
   async function openReplacement(day,card,media){
     if(mutationBusy||!request||!data||
        view!=='calendar'||day.dateProtected||
-       card.pinned)return;
+       (card.pinned&&!card.isEditorial))return;
 
     closeReplacement();
 
@@ -491,11 +491,98 @@
     apply.type='button';
     apply.disabled=true;
 
+    const confirmation=el('div','editorial-confirmation');
+    confirmation.hidden=true;
+
+    const previewInfo=el('p','editorial-preview-info');
+    previewInfo.setAttribute('role','status');
+
+    const reasonLabel=el(
+      'label','','Причина редакторского назначения'
+    );
+
+    const reasonInput=el('textarea');
+    reasonInput.id='editorial-reason';
+    reasonInput.maxLength=240;
+    reasonInput.rows=3;
+    reasonInput.placeholder='Например: рождественская подборка';
+    reasonLabel.htmlFor=reasonInput.id;
+
+    const exceptionLabel=el('label','editorial-exception');
+    const exceptionInput=el('input');
+
+    exceptionInput.type='checkbox';
+    exceptionInput.id='editorial-accept-exception';
+
+    exceptionLabel.append(
+      exceptionInput,
+      el('span','',
+        'Подтверждаю исключение из рейтинговых требований')
+    );
+
+    confirmation.append(
+      previewInfo,reasonLabel,reasonInput,exceptionLabel
+    );
+
     footer.append(cancel,apply);
 
+
+    const modes=el('div','replacement-modes');
+    const reserveMode=el('button','','Из резерва');
+    const tmdbMode=el('button','','Поиск TMDB');
+
+    reserveMode.type=tmdbMode.type='button';
+
+    reserveMode.id='replacement-mode-reserve';
+    tmdbMode.id='replacement-mode-tmdb';
+
+    reserveMode.setAttribute('aria-pressed','true');
+    tmdbMode.setAttribute('aria-pressed','false');
+
+    modes.append(reserveMode,tmdbMode);
+
+    const searchForm=el('form','replacement-search');
+    searchForm.hidden=true;
+
+    const searchType=el('select');
+    searchType.id='replacement-search-type';
+    searchType.setAttribute('aria-label','Тип поиска');
+
+    for(const [value,label] of [
+      ['title','По названию'],
+      ['id','По TMDB ID']
+    ]){
+      const option=el('option','',label);
+      option.value=value;
+      searchType.append(option);
+    }
+
+    const searchInput=el('input');
+    searchInput.id='replacement-search-query';
+    searchInput.type='search';
+    searchInput.maxLength=120;
+    searchInput.placeholder='Название произведения';
+    searchInput.setAttribute('aria-label','Поиск TMDB');
+    searchInput.autocomplete='off';
+    searchInput.required=true;
+
+    const searchButton=el('button','','Найти');
+    searchButton.type='submit';
+
+    searchForm.append(searchType,searchInput,searchButton);
+
+    searchType.onchange=()=>{
+      searchInput.placeholder=searchType.value==='id'
+        ?'Введите TMDB ID'
+        :'Название произведения';
+
+      searchInput.inputMode=searchType.value==='id'
+        ?'numeric':'search';
+    };
+
     replacementDialog.replaceChildren(
-      heading,context,existing,
-      message,items,pager,footer
+      heading,context,existing,modes,searchForm,
+      message,items,pager,confirmation,footer
     );
 
     replacementDialog.showModal();
@@ -504,10 +591,27 @@
     let offset=0;
     let loading=false;
     const limit=30;
+    let mode='reserve';
+    let searchPage=1;
+    let activeSearch=null;
+    let approvedPreview=null;
+
+    function clearPreview(){
+      approvedPreview=null;
+      confirmation.hidden=true;
+      reasonInput.value='';
+      exceptionInput.checked=false;
+      previewInfo.textContent='';
+
+      if(mode==='tmdb'){
+        apply.textContent='Проверить произведение';
+      }
+    }
 
     function choose(candidate,button){
       if(mutationBusy||loading)return;
 
+      clearPreview();
       selected=candidate;
 
       items.querySelectorAll('button')
@@ -521,6 +625,109 @@
         });
 
       apply.disabled=false;
+
+      if(mode==='tmdb'){
+        message.textContent=
+          'Выбрано: '+candidate.title+
+          '. Необходима серверная проверка.';
+      }
+    }
+
+    function renderCandidates(candidates){
+        for(const candidate of candidates){
+          const button=el(
+            'button','replacement-candidate'
+          );
+
+          button.type='button';
+          button.dataset.id=String(candidate.id);
+
+          button.setAttribute('aria-pressed','false');
+
+          const name=el(
+            'span','replacement-name',candidate.title
+          );
+
+          const meta=el('span','replacement-muted');
+
+          const details=[candidate.category||'TMDB'];
+
+          if(Number.isFinite(candidate.rating)){
+            details.push(
+              '★ '+candidate.rating.toFixed(1)
+            );
+          }
+
+          if(Number.isFinite(candidate.votes)){
+            details.push(
+              new Intl.NumberFormat('ru-RU')
+                .format(candidate.votes)+' голосов'
+            );
+          }
+
+          if(candidate.released){
+            details.push(
+              String(candidate.released).slice(0,4)
+            );
+          }
+
+          meta.textContent=details.join(' · ');
+
+          const poster=el('span','replacement-poster');
+          const placeholder=el(
+            'span','replacement-poster-placeholder',
+            'Нет постера'
+          );
+
+          poster.append(placeholder);
+
+          if(typeof candidate.posterPath==='string'
+             &&/^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i
+               .test(candidate.posterPath)){
+
+            const img=el('img');
+            img.alt='';
+            img.loading='lazy';
+            img.decoding='async';
+            img.referrerPolicy='no-referrer';
+
+            img.addEventListener('load',()=>{
+              placeholder.hidden=true;
+            },{once:true});
+
+            img.addEventListener('error',()=>{
+              img.remove();
+              placeholder.hidden=false;
+            },{once:true});
+
+            img.src='https://image.tmdb.org/t/p/w185'
+              +candidate.posterPath;
+
+            poster.append(img);
+          }
+
+          const copy=el('span','replacement-candidate-copy');
+
+          copy.append(name);
+
+          if(typeof candidate.originalTitle==='string'
+             &&candidate.originalTitle.trim()
+             &&candidate.originalTitle!==candidate.title){
+
+            copy.append(el(
+              'span','replacement-muted',
+              candidate.originalTitle
+            ));
+          }
+
+          copy.append(meta);
+          button.append(poster,copy);
+
+          button.onclick=()=>choose(candidate,button);
+
+          items.append(button);
+        }
+
     }
 
     async function fetchCandidates(){
@@ -613,51 +820,7 @@
         message.textContent=
           'Доступно кандидатов: '+result.filtered;
 
-        for(const candidate of result.items){
-          const button=el(
-            'button','replacement-candidate'
-          );
-
-          button.type='button';
-          button.dataset.id=String(candidate.id);
-
-          button.setAttribute('aria-pressed','false');
-
-          const name=el(
-            'span','replacement-name',candidate.title
-          );
-
-          const meta=el('span','replacement-muted');
-
-          const details=[candidate.category];
-
-          if(Number.isFinite(candidate.rating)){
-            details.push(
-              '★ '+candidate.rating.toFixed(1)
-            );
-          }
-
-          if(Number.isFinite(candidate.votes)){
-            details.push(
-              new Intl.NumberFormat('ru-RU')
-                .format(candidate.votes)+' голосов'
-            );
-          }
-
-          if(candidate.released){
-            details.push(
-              String(candidate.released).slice(0,4)
-            );
-          }
-
-          meta.textContent=details.join(' · ');
-
-          button.append(name,meta);
-
-          button.onclick=()=>choose(candidate,button);
-
-          items.append(button);
-        }
+        renderCandidates(result.items);
 
         count.textContent=
           (offset+1)+'–'
@@ -682,8 +845,175 @@
       }
     }
 
+
+    function resetResults(){
+      clearPreview();
+      selected=null;
+      apply.disabled=true;
+      items.replaceChildren();
+      pager.hidden=true;
+    }
+
+    function changeMode(value){
+      if(loading||mutationBusy||mode===value||
+         (card.isEditorial&&value==='reserve'))return;
+
+      mode=value;
+      resetResults();
+
+      reserveMode.setAttribute(
+        'aria-pressed',String(mode==='reserve')
+      );
+
+      tmdbMode.setAttribute(
+        'aria-pressed',String(mode==='tmdb')
+      );
+
+      searchForm.hidden=mode!=='tmdb';
+
+      apply.textContent=mode==='reserve'
+        ?'Подтвердить замену'
+        :'Проверить произведение';
+
+      if(mode==='reserve'){
+        offset=0;
+        fetchCandidates();
+      }else{
+        activeSearch=null;
+        searchPage=1;
+        message.textContent=
+          'Найдите произведение во всём каталоге TMDB.';
+        searchInput.focus();
+      }
+    }
+
+    reserveMode.onclick=()=>changeMode('reserve');
+    tmdbMode.onclick=()=>changeMode('tmdb');
+
+    async function fetchTmdb(){
+      if(loading||mutationBusy||!alive()||
+         mode!=='tmdb'||!activeSearch)return;
+
+      loading=true;
+      resetResults();
+
+      message.textContent='Поиск в TMDB…';
+
+      const controls=[
+        reserveMode,tmdbMode,searchInput,
+        searchType,searchButton
+      ];
+
+      controls.forEach(node=>node.disabled=true);
+
+      try{
+        const response=await call('tmdb-search',{
+          media,
+          query:activeSearch.query,
+          mode:activeSearch.mode,
+          page:searchPage
+        });
+
+        if(!alive())return;
+
+        if([401,403].includes(response.status)){
+          closeReplacement();
+          clear();
+          onDenied(response.status);
+          return;
+        }
+
+        if(response.status===429){
+          message.textContent=
+            'TMDB ограничил частоту запросов. Повторите позже.';
+          return;
+        }
+
+        if(response.status!==200)throw Error();
+
+        const result=await response.json();
+
+        if(!alive())return;
+
+        if(result.page!==searchPage||
+           !Number.isSafeInteger(result.totalPages)||
+           result.totalPages<0||result.totalPages>500||
+           !Number.isSafeInteger(result.totalResults)||
+           result.totalResults<0||
+           !Array.isArray(result.items)||
+           result.items.length>20||
+           !result.items.every(item=>
+             item.media===media&&
+             Number.isSafeInteger(item.id)&&item.id>0&&
+             typeof item.title==='string'&&
+             item.title.trim()
+           ))throw Error('Invalid TMDB response');
+
+        const candidates=result.items
+          .filter(item=>item.id!==card.tmdbId)
+          .map(item=>({
+            ...item,
+            released:item.releaseDate
+          }));
+
+        renderCandidates(candidates);
+
+        message.textContent=candidates.length
+          ?'Результаты для «'+activeSearch.query+'»'
+          :'Нет доступных результатов на этой странице.';
+
+        count.textContent=
+          'Страница '+searchPage+' из '+
+          Math.max(1,result.totalPages);
+
+        prev.disabled=searchPage<=1;
+        next.disabled=searchPage>=result.totalPages;
+        pager.hidden=result.totalPages<=1;
+
+      }catch{
+        if(alive()){
+          message.textContent=
+            'Не удалось выполнить поиск TMDB. Повторите запрос.';
+        }
+      }finally{
+        loading=false;
+        controls.forEach(node=>node.disabled=false);
+      }
+    }
+
+    searchForm.onsubmit=event=>{
+      event.preventDefault();
+
+      if(loading||mutationBusy||mode!=='tmdb')return;
+
+      const query=searchInput.value.trim();
+
+      if(!query||query.length>120)return;
+
+      if(searchType.value==='id'&&
+         (!/^[1-9]\d{0,15}$/.test(query)||
+          !Number.isSafeInteger(Number(query)))){
+        resetResults();
+        message.textContent='Введите корректный TMDB ID.';
+        return;
+      }
+
+      activeSearch={query,mode:searchType.value};
+      searchPage=1;
+
+      fetchTmdb();
+    };
+
     prev.onclick=()=>{
       if(loading||mutationBusy)return;
+
+      if(mode==='tmdb'){
+        if(searchPage>1){
+          searchPage--;
+          fetchTmdb();
+        }
+        return;
+      }
 
       offset=Math.max(0,offset-limit);
       fetchCandidates();
@@ -692,18 +1022,187 @@
     next.onclick=()=>{
       if(loading||mutationBusy)return;
 
+      if(mode==='tmdb'){
+        if(!next.disabled){
+          searchPage++;
+          fetchTmdb();
+        }
+        return;
+      }
+
       offset+=limit;
       fetchCandidates();
     };
+
+
+    const editorialErrors={
+      EDITORIAL_INVALID_EVIDENCE:
+        'Не подтверждены обязательные метаданные.',
+      EDITORIAL_PREVIEW_CHANGED:
+        'Данные TMDB изменились. Выполните проверку повторно.',
+      EDITORIAL_EXCEPTION_CONFIRMATION_REQUIRED:
+        'Необходимо подтвердить редакторское исключение.',
+      EDITORIAL_REPLACEMENT_REQUIRED:
+        'Редакторское назначение необходимо заменить целиком.',
+      EDITORIAL_EARLY_REPEAT:
+        'Произведение нарушает правило повторов в течение 365 дней.',
+      EDITORIAL_POSITION_PINNED:
+        'Позиция закреплена.',
+      EDITORIAL_STALE_POSITION:
+        'Позиция календаря изменилась.',
+      EDITORIAL_STALE_INPUT:
+        'Данные календаря изменились.',
+      EDITORIAL_AUTOMATION_BUSY:
+        'Выполняется автоматическое обновление.',
+      LOCALIZATIONS_INCOMPLETE:
+        'Отсутствуют обязательные переводы.',
+      BELOW_HD:
+        'Недостаточное разрешение изображения.',
+      HD_DIMENSIONS_UNVERIFIED:
+        'Не удалось подтвердить разрешение изображения.',
+      POSTER_MISSING:
+        'Отсутствует постер.',
+      BACKDROP_MISSING:
+        'Отсутствует фоновое изображение.',
+      UNRELEASED_OR_ADULT:
+        'Произведение не вышло или не соответствует ограничениям.',
+      TV_PROGRAMME:
+        'Тип телепрограммы не поддерживается.'
+    };
+
+    function selectionBody(candidate){
+      return {
+        p_date:day.date,
+        p_media:media,
+        p_expected_id:card.tmdbId,
+        p_new_id:candidate.id,
+        p_revision:revision
+      };
+    }
+
+    async function checkSelected(candidate){
+      clearPreview();
+      loading=true;
+      apply.disabled=true;
+
+      message.textContent='Проверяем метаданные TMDB…';
+
+      try{
+        const response=await call(
+          'tmdb-preview',
+          selectionBody(candidate),
+          AbortSignal.timeout(30000)
+        );
+
+        if(!alive())return;
+
+        if([401,403].includes(response.status)){
+          closeReplacement();
+          clear();
+          onDenied(response.status);
+          return;
+        }
+
+        const result=await response.json().catch(()=>({}));
+
+        if(!alive())return;
+
+        if(response.status!==200){
+          message.textContent=editorialErrors[result.error]
+            ||'Не удалось проверить произведение.';
+          return;
+        }
+
+        if(
+          result.date!==day.date||
+          result.media!==media||
+          result.id!==candidate.id||
+          result.expectedId!==card.tmdbId||
+          result.category!==card.category||
+          result.revision!==revision||
+          result.requiresPin!==true||
+          typeof result.exception!=='boolean'||
+          typeof result.eligible!=='boolean'||
+          typeof result.title!=='string'||
+          !Number.isFinite(result.rating)||
+          result.rating<0||result.rating>10||
+          !Number.isSafeInteger(result.votes)||
+          result.votes<0||
+          !/^[a-f0-9]{64}$/.test(result.previewDigest||'')
+        )throw Error('Invalid preview response');
+
+        if(!result.eligible){
+          message.textContent=editorialErrors[result.reason]
+            ||'Произведение не прошло обязательные проверки.';
+          return;
+        }
+
+        approvedPreview=result;
+        confirmation.hidden=false;
+
+        exceptionLabel.hidden=!result.exception;
+        exceptionInput.checked=false;
+
+        previewInfo.textContent=
+          result.title+
+          ' · ★ '+result.rating.toFixed(1)+
+          ' · '+new Intl.NumberFormat('ru-RU')
+            .format(result.votes)+' голосов.'+
+          (result.exception
+            ?' Требуется редакторское исключение.'
+            :' Рейтинговые требования соблюдены.')+
+          ' Произведение будет закреплено на выбранную дату.';
+
+        message.textContent=
+          'Проверка пройдена. Укажите причину назначения.';
+
+        apply.textContent='Назначить произведение';
+        reasonInput.focus();
+
+      }catch{
+        if(alive()){
+          message.textContent='Не удалось проверить произведение.';
+        }
+      }finally{
+        loading=false;
+
+        if(alive())apply.disabled=!selected;
+      }
+    }
 
     apply.onclick=async()=>{
       if(!selected||loading||mutationBusy||!alive())return;
 
       const candidate=selected;
+      const isTmdb=mode==='tmdb';
+
+      if(isTmdb&&!approvedPreview){
+        await checkSelected(candidate);
+        return;
+      }
+
+      const verified=approvedPreview;
+      const editorialReason=reasonInput.value.trim();
+
+      if(isTmdb&&editorialReason.length<3){
+        message.textContent='Укажите причину назначения.';
+        reasonInput.focus();
+        return;
+      }
+
+      if(isTmdb&&verified.exception&&!exceptionInput.checked){
+        message.textContent='Подтвердите рейтинговое исключение.';
+        exceptionInput.focus();
+        return;
+      }
 
       if(!window.confirm(
         'Заменить «'+card.title+'» на «'
-        +candidate.title+'» на '+day.date+'?'
+        +(isTmdb?verified.title:candidate.title)+'» на '+day.date+'?'
+        +(isTmdb
+          ?'\n\nРедакторское закрепление. Причина: '+editorialReason+
+           (verified.exception?'\nПодтверждено рейтинговое исключение.':'')
+          :'')
         +(day.date===data?.today
           ?'\n\nВнимание: произведение сегодняшнего дня уже могло быть показано пользователям.'
           :'')
@@ -721,13 +1220,18 @@
       let saved=false;
 
       try{
-        const response=await call('replace',{
-          p_date:day.date,
-          p_media:media,
-          p_expected_id:card.tmdbId,
-          p_new_id:candidate.id,
-          p_revision:revision
-        });
+        const body=selectionBody(candidate);
+
+        const response=await call(
+          isTmdb?'tmdb-place':'replace',
+          isTmdb?{
+            ...body,
+            reason:editorialReason,
+            acceptException:exceptionInput.checked,
+            previewDigest:verified.previewDigest
+          }:body,
+          AbortSignal.timeout(35000)
+        );
 
         if(!alive())return;
 
@@ -744,12 +1248,16 @@
         if(!alive())return;
 
         if(response.status!==200){
-          outcome=replacementError(result.error);
+          outcome=editorialErrors[result.error]
+            ||replacementError(result.error);
         }else if(
           result.previousId===card.tmdbId
           &&result.replacementId===candidate.id
           &&result.date===day.date
           &&result.media===media
+          &&(!isTmdb||(
+            result.editorial===true&&result.pinned===true
+          ))
         ){
           saved=true;
         }
@@ -773,8 +1281,14 @@
           row=>row.date===day.date
         );
 
-        if(position?.[media]?.tmdbId===candidate.id){
-          outcome='Произведение успешно заменено.';
+        if(position?.[media]?.tmdbId===candidate.id&&
+           (!isTmdb||(
+             position[media].isEditorial===true&&
+             position[media].pinned===true
+           ))){
+          outcome=isTmdb
+            ?'Редакторское назначение успешно сохранено.'
+            :'Произведение успешно заменено.';
           failed=false;
         }else{
           outcome=
@@ -785,7 +1299,13 @@
       status(outcome,failed);
     };
 
-    fetchCandidates();
+    if(card.isEditorial){
+      reserveMode.disabled=true;
+      reserveMode.hidden=true;
+      changeMode('tmdb');
+    }else{
+      fetchCandidates();
+    }
   }
 
   function workCell(card,media,category,day){
@@ -847,11 +1367,41 @@
       ));
     }
 
-    copy.append(title,meta);
+    copy.append(title);
+
+    if(card.originalTitle&&
+       card.originalTitle!==card.title){
+      copy.append(el(
+        'div','week-flags admin-original-title',
+        card.originalTitle
+      ));
+    }
+
+    copy.append(meta);
 
     if(!day.dateProtected){
       const actions=el('div','calendar-actions');
-      actions.append(pinButton(day,card,media));
+      if(card.isEditorial){
+        const editorialLabel=el(
+          'span','replacement-muted',
+          'Редакторское закрепление'
+        );
+
+        const editorialReplace=el(
+          'button','','Заменить назначение'
+        );
+
+        editorialReplace.type='button';
+        editorialReplace.disabled=mutationBusy;
+
+        editorialReplace.onclick=()=>{
+          openReplacement(day,card,media);
+        };
+
+        actions.append(editorialLabel,editorialReplace);
+      }else{
+        actions.append(pinButton(day,card,media));
+      }
 
       if(!card.pinned){
         actions.append(

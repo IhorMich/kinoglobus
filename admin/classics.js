@@ -142,7 +142,7 @@
     const wrap=el('div','reserve-work');
     const thumb=el('div','reserve-thumb');
 
-    image(thumb,item.backdropPath,item.posterPath);
+    image(thumb,item.posterPath,null);
 
     const copy=el('div');
     copy.append(

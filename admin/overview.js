@@ -69,6 +69,9 @@
     if(card?.isClassic===true)
       result.push('Классика');
 
+    if(card?.isEditorial===true)
+      result.push('Редакторское закрепление');
+
     return result;
   }
 
@@ -118,7 +121,7 @@
 
       label.append(
         lockIcon(),
-        el('span','','Защищено')
+        el('span','','Защищено от автоматизации')
       );
 
       cell.append(label);
@@ -146,6 +149,14 @@
       el('div','hero-title',titleOf(card))
     );
 
+    if(card?.originalTitle&&
+       card.originalTitle!==card.title){
+      copy.append(el(
+        'div','hero-meta admin-original-title',
+        card.originalTitle
+      ));
+    }
+
     const meta=el('div','hero-meta');
 
     if(Number.isFinite(card?.rating)){
@@ -160,9 +171,9 @@
 
     if(card){
       const lock=el('span','hero-lock');
-      lock.title='Защищено';
+      lock.title='Защищено от автоматизации';
       lock.setAttribute('role','img');
-      lock.setAttribute('aria-label','Защищено');
+      lock.setAttribute('aria-label','Защищено от автоматизации');
       lock.append(lockIcon());
       box.append(lock);
     }
@@ -188,6 +199,14 @@
     const text=el('div','');
 
     text.append(el('div','week-name',titleOf(card)));
+
+    if(card?.originalTitle&&
+       card.originalTitle!==card.title){
+      text.append(el(
+        'div','week-flags admin-original-title',
+        card.originalTitle
+      ));
+    }
 
     const labels=flags(card);
 

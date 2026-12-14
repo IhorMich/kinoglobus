@@ -497,3 +497,157 @@
 .calendar-position-status{
   flex-wrap:wrap;
 }
+
+
+/* Editorial candidate poster cards */
+
+.admin-dashboard .replacement-candidate{
+  grid-template-columns:58px minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+}
+
+.replacement-poster{
+  position:relative;
+  display:block;
+  width:58px;
+  aspect-ratio:2/3;
+  overflow:hidden;
+  border-radius:5px;
+  background:#0b1521;
+}
+
+.replacement-poster img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.replacement-poster-placeholder{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-content:center;
+  padding:4px;
+  text-align:center;
+  font-size:9px;
+  color:#8299ac;
+}
+
+.replacement-poster-placeholder[hidden]{
+  display:none;
+}
+
+.replacement-candidate-copy{
+  min-width:0;
+  display:grid;
+  gap:5px;
+  overflow-wrap:anywhere;
+}
+
+
+/* Global TMDB search */
+
+.replacement-modes{
+  display:flex;
+  gap:8px;
+  margin-top:16px;
+}
+
+.admin-dashboard .replacement-modes button{
+  flex:1;
+  padding:10px;
+  border:1px solid #304554;
+  border-radius:6px;
+  background:#162533;
+  color:#bed0df;
+}
+
+.admin-dashboard .replacement-modes button[aria-pressed="true"]{
+  border-color:#43edcc;
+  background:#173b39;
+  color:#43edcc;
+}
+
+.replacement-search{
+  display:grid;
+  grid-template-columns:130px minmax(0,1fr) auto;
+  gap:8px;
+  margin-top:12px;
+}
+
+.replacement-search[hidden]{
+  display:none;
+}
+
+.replacement-search input,
+.replacement-search select{
+  width:100%;
+  min-width:0;
+  padding:9px;
+  border:1px solid #304554;
+  border-radius:6px;
+  background:#0b1521;
+  color:#edf4fa;
+}
+
+@media(max-width:480px){
+  .replacement-search{
+    grid-template-columns:minmax(0,1fr) auto;
+  }
+
+  .replacement-search select{
+    grid-column:1/-1;
+  }
+}
+
+
+/* Editorial assignment confirmation */
+
+.editorial-confirmation{
+  display:grid;
+  gap:10px;
+  padding:12px;
+  margin-top:12px;
+  border:1px solid #304554;
+  border-radius:8px;
+  background:#101f2c;
+}
+
+.editorial-confirmation[hidden],
+.editorial-exception[hidden],
+.replacement-modes button[hidden]{
+  display:none;
+}
+
+.editorial-preview-info{
+  margin:0;
+  color:#bed0df;
+  line-height:1.6;
+}
+
+.editorial-confirmation textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  padding:10px;
+  background:#0b1521;
+  color:#edf4fa;
+  border:1px solid #304554;
+  border-radius:6px;
+  resize:vertical;
+}
+
+.editorial-exception{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  color:#e7c888;
+}
+
+.editorial-exception input{
+  flex:0 0 auto;
+  accent-color:#43edcc;
+}

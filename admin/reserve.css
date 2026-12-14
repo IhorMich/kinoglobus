@@ -1,0 +1,265 @@
+
+.reserve-content [hidden]{
+  display:none !important;
+}
+
+.reserve-content .admin-page-heading{
+  margin-bottom:16px;
+}
+
+.reserve-content #reserve-refresh{
+  color:#43edcc;
+}
+
+.reserve-media-tabs{
+  display:flex;
+  gap:8px;
+  margin-bottom:16px;
+}
+
+.admin-dashboard .reserve-media-tabs button{
+  min-width:110px;
+  min-height:36px;
+  background:#132331;
+  border:1px solid #304554;
+  color:#b9c9d6;
+}
+
+.admin-dashboard .reserve-media-tabs button.active{
+  background:#123e3d;
+  border-color:#285951;
+  color:#43edcc;
+}
+
+.reserve-summary{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:10px;
+  margin-bottom:18px;
+}
+
+.reserve-stat{
+  min-width:0;
+  padding:15px;
+  border:1px solid #304554;
+  background:#101e2b;
+  border-radius:8px;
+}
+
+.reserve-stat span{
+  display:block;
+  min-height:30px;
+  font-size:12px;
+  line-height:1.35;
+  color:#a0b6c7;
+}
+
+.reserve-stat strong{
+  display:block;
+  margin-top:6px;
+  font-size:26px;
+  font-weight:600;
+}
+
+.reserve-green{color:#43edcc}
+.reserve-gold{color:#dfc184}
+
+.reserve-filters{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:9px;
+  padding:12px;
+  background:#101e2b;
+  border:1px solid #304554;
+  border-radius:8px;
+}
+
+.reserve-filters input,
+.reserve-filters select{
+  min-height:36px;
+  padding:7px 10px;
+  border:1px solid #354b5b;
+  border-radius:6px;
+  background:#0b1521;
+  color:#d5e0e9;
+  font:inherit;
+  font-size:13px;
+}
+
+.reserve-filters input{
+  flex:1 1 200px;
+  min-width:0;
+}
+
+.admin-dashboard #reserve-apply{
+  background:#163c39;
+  color:#43edcc;
+  border:1px solid #2c5e56;
+}
+
+.admin-dashboard #reserve-reset{
+  color:#a9bdcd;
+}
+
+#reserve-feedback{
+  color:#a9bdcd;
+  font-size:13px;
+  margin:12px 0;
+}
+
+#reserve-feedback:empty{
+  display:none;
+}
+
+#reserve-feedback.error{
+  color:#ffb6aa;
+}
+
+.reserve-list-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:12px 0 9px;
+}
+
+.reserve-list-heading h2{
+  margin:0;
+}
+
+#reserve-count,
+.reserve-pagination,
+.reserve-note{
+  font-size:12px;
+  color:#9fb3c5;
+}
+
+.reserve-table{
+  min-width:760px;
+}
+
+.reserve-table th:first-child{width:39%}
+.reserve-table th:nth-child(2){width:13%}
+.reserve-table th:nth-child(3){width:14%}
+.reserve-table th:nth-child(4){width:12%}
+.reserve-table th:last-child{width:22%}
+
+.reserve-table td{
+  padding:10px 13px;
+  vertical-align:middle;
+}
+
+.reserve-work{
+  display:flex;
+  align-items:center;
+  gap:11px;
+}
+
+.reserve-thumb{
+  flex:0 0 84px;
+  width:84px;
+  height:48px;
+  overflow:hidden;
+  border:1px solid #304554;
+  border-radius:5px;
+  background:#152637;
+}
+
+.reserve-thumb img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.reserve-work-title{
+  font-size:13px;
+  font-weight:600;
+  line-height:1.35;
+}
+
+.reserve-secondary{
+  margin-top:4px;
+  color:#8da4b7;
+  font-size:11px;
+}
+
+.reserve-score{
+  color:#e7c878;
+  font-weight:600;
+}
+
+.reserve-status{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-size:12px;
+  color:#a9bdcd;
+}
+
+.reserve-status::before{
+  content:'';
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+  flex-shrink:0;
+}
+
+.reserve-status[data-status="READY"]{
+  color:#43edcc;
+}
+
+.reserve-status[data-status="UNVERIFIED"]{
+  color:#dfc184;
+}
+
+.reserve-status[data-status="UNAVAILABLE"],
+.reserve-status[data-status="BELOW_POLICY"]{
+  color:#e3a8a0;
+}
+
+.reserve-pagination{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  padding:16px 0;
+}
+
+.reserve-pagination button:disabled{
+  opacity:.35;
+}
+
+.reserve-note{
+  line-height:1.5;
+}
+
+@media(max-width:900px){
+  .reserve-summary{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
+
+@media(max-width:700px){
+  .reserve-summary{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+  .reserve-stat{
+    padding:11px;
+  }
+
+  .reserve-stat strong{
+    font-size:23px;
+  }
+
+  .reserve-filters select{
+    flex:1 1 125px;
+    min-width:0;
+  }
+
+  .reserve-filters input{
+    flex-basis:100%;
+  }
+}

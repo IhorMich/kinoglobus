@@ -1,0 +1,238 @@
+#policy-panel [hidden] {
+  display:none !important;
+}
+
+#policy-panel {
+  min-width:0;
+}
+
+#policy-panel .policy-description,
+#policy-panel .policy-muted,
+#policy-panel .policy-active-value {
+  color:#92a3b8;
+  font-size:13px;
+  line-height:1.55;
+}
+
+#policy-panel .policy-card {
+  min-width:0;
+  padding:18px;
+  background:#101a29;
+  border:1px solid #263549;
+  border-radius:14px;
+}
+
+#policy-panel .policy-versions,
+#policy-panel .policy-editor,
+#policy-panel .policy-levels {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+
+#policy-panel .policy-versions {
+  margin-bottom:16px;
+}
+
+#policy-panel .policy-versions strong {
+  display:block;
+  font-size:26px;
+  color:#a0e8d4;
+  margin:8px 0;
+}
+
+#policy-panel .policy-card h2 {
+  margin:0 0 16px;
+  font-size:18px;
+}
+
+#policy-panel .policy-level h3 {
+  font-size:14px;
+  color:#d5e1ef;
+}
+
+#policy-panel .policy-level {
+  border:1px solid #2a394b;
+  border-radius:10px;
+  padding:12px;
+  min-width:0;
+}
+
+#policy-panel .policy-level:first-child h3 {
+  color:#8adfc7;
+}
+
+#policy-panel label {
+  display:block;
+  font-size:12px;
+  color:#a8b8cb;
+  margin:12px 0 5px;
+}
+
+#policy-panel input[type=number] {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  background:#0b1421;
+  color:#e7edf5;
+  border:1px solid #344358;
+  border-radius:8px;
+  padding:10px;
+  font:inherit;
+}
+
+#policy-panel input:focus {
+  outline:2px solid #69bca7;
+  outline-offset:1px;
+}
+
+#policy-panel .policy-distribution {
+  border-top:1px solid #2a394b;
+  margin-top:16px;
+  padding-top:8px;
+}
+
+#policy-panel .policy-progress {
+  display:block;
+  width:100%;
+  height:12px;
+  accent-color:#79d3b9;
+}
+
+#policy-panel .policy-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+  margin:16px 0;
+}
+
+#policy-panel button {
+  max-width:100%;
+  white-space:normal;
+  padding:10px 14px;
+  font:inherit;
+  font-size:13px;
+  border-radius:8px;
+  background:#1b2a3d;
+  border:1px solid #34465b;
+  color:#dce7f3;
+  cursor:pointer;
+}
+
+#policy-panel button.policy-primary,
+#policy-panel #policy-activate:not(:disabled) {
+  background:#17483f;
+  border-color:#31695b;
+  color:#a0e8d4;
+}
+
+#policy-panel button:disabled {
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+#policy-panel .policy-preview-card {
+  margin-top:16px;
+}
+
+#policy-panel .policy-stats {
+  display:grid;
+  grid-template-columns:
+    repeat(auto-fit,minmax(135px,1fr));
+  gap:10px;
+  margin:14px 0;
+}
+
+#policy-panel .policy-stat {
+  padding:12px;
+  border-radius:8px;
+  background:#0b1421;
+  border:1px solid #29394c;
+}
+
+#policy-panel .policy-stat span {
+  display:block;
+  color:#9aadc2;
+  font-size:12px;
+}
+
+#policy-panel .policy-stat strong {
+  display:block;
+  font-size:22px;
+  margin-top:5px;
+  color:#e6edf6;
+}
+
+#policy-panel .policy-table-wrap {
+  overflow:auto;
+  max-height:420px;
+}
+
+#policy-panel table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+
+#policy-panel th,
+#policy-panel td {
+  text-align:left;
+  padding:9px;
+  border-bottom:1px solid #2a394b;
+  white-space:nowrap;
+}
+
+#policy-panel th {
+  position:sticky;
+  top:0;
+  background:#172437;
+}
+
+#policy-panel details {
+  margin-top:16px;
+}
+
+#policy-panel summary {
+  cursor:pointer;
+  color:#a0e8d4;
+}
+
+#policy-panel .policy-activation {
+  border-top:1px solid #2a394b;
+  padding-top:16px;
+  margin-top:18px;
+}
+
+#policy-panel .policy-error {
+  color:#f0a3a3;
+}
+
+#policy-panel .policy-success {
+  color:#8adfc7;
+}
+
+#policy-panel #policy-outcome {
+  line-height:1.6;
+}
+
+@media(max-width:850px) {
+  #policy-panel .policy-editor {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+@media(max-width:480px) {
+  #policy-panel .policy-versions,
+  #policy-panel .policy-levels {
+    grid-template-columns:minmax(0,1fr);
+  }
+
+  #policy-panel .policy-card {
+    padding:13px;
+  }
+
+  #policy-panel .policy-actions button {
+    width:100%;
+  }
+}

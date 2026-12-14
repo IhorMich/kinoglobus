@@ -437,6 +437,10 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
 <span>↻</span>
 <span>Сбросить все настройки по умолчанию</span>
 </button>
+<button type="button" hidden data-kgs-admin-open class="w-full py-2.5 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-surface-border-subtle text-xs text-on-surface font-medium">
+MOVEN Admin
+</button>
+<p data-kgs-admin-notice role="status" class="text-xs text-text-muted empty:hidden"></p>
 <div class="pt-2 text-[11px] text-text-muted font-micro-caption flex items-center justify-center gap-3">
 <a class="hover:text-primary-container transition-colors" href="https://developer.themoviedb.org/docs" rel="noopener noreferrer" target="_blank">TMDB API Docs</a>
 </div>
@@ -449,6 +453,56 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
   localizeInterfaceMarkup(dialog);
   const $ = (selector) => dialog.querySelector(selector);
   const close = () => { if (dialog.open) dialog.close(); else dialog.removeAttribute("open"); };
+  const adminButton = $("[data-kgs-admin-open]");
+  const adminNotice = $("[data-kgs-admin-notice]");
+  let adminCheck = null;
+
+  function clearAdminAccess() {
+    adminCheck?.abort();
+    adminCheck = null;
+    adminButton.hidden = true;
+    adminButton.disabled = false;
+    adminNotice.textContent = "";
+  }
+
+  async function checkAdminAccess(openAdmin = false) {
+    if (!dialog.open || document.hidden) return;
+    if (!openAdmin) clearAdminAccess();
+    const check = new AbortController();
+    adminCheck?.abort();
+    adminCheck = check;
+    adminButton.disabled = true;
+    const timeout = setTimeout(() => check.abort(), 5000);
+    let allowed = false;
+    try {
+      const response = await window.MovenAdminSession.request("status", undefined, check.signal);
+      if (response.ok) {
+        const status = await response.json();
+        allowed = status?.authorized === true && typeof status.userId === "string" && status.userId.trim() !== "";
+      }
+    } catch {
+      // The settings page remains available when the admin service is offline.
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (adminCheck !== check) return;
+    adminCheck = null;
+    adminButton.disabled = false;
+    if (!dialog.open || document.hidden) return;
+    adminButton.hidden = !allowed;
+    if (allowed && openAdmin) window.location.assign(window.MovenAdminSession.adminPath);
+    if (!allowed && openAdmin) adminNotice.textContent = uiText("Не удалось подтвердить доступ к MOVEN Admin.");
+  }
+
+  adminButton.addEventListener("click", () => checkAdminAccess(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearAdminAccess();
+    else if (dialog.open) checkAdminAccess();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && dialog.open) checkAdminAccess();
+  });
+
   const switchState = (el, value) => el.setAttribute("aria-checked", String(!!value));
   const interfaceLanguageSelect = $("#kgs-language");
   for (const [code, label] of Object.entries(interfaceLanguages)) {
@@ -578,6 +632,7 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
     scroll.scrollTop = 0;
     if (appNav) $("[data-kgs-nav]").replaceChildren(appNav.cloneNode(true));
     if (!dialog.open) dialog.showModal();
+    checkAdminAccess();
     sync();
     const target = section === "watch-region" ? $("#kgs-watch-region").parentElement
       : [...scroll.querySelectorAll("[data-purpose]")].find(panel => panel.dataset.purpose === section);
@@ -656,6 +711,7 @@ ${[["light","Лёгкое"],["find","Открытие"],["wild","Случайн�
   });
   $("[data-kgs-preview]").addEventListener("click", preview);
   dialog.addEventListener("close", () => {
+    if (!dialog.open) clearAdminAccess();
     stopGlobeSoundPreview();
     if (reelSoundPreviewFrame) stopFilmReelSound();
   });

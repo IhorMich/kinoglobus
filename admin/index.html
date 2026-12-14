@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://touqlmbgqmvihimjhaam.supabase.co; img-src https://image.tmdb.org; base-uri 'none'; form-action 'none'">
+<title>Вход в панель · MOVEN Admin</title>
+<link rel="stylesheet" href="./login.css">
+<link rel="stylesheet" href="./overview.css">
+<script defer src="./overview.js"></script>
+<link rel="stylesheet" href="./calendar.css">
+<link rel="stylesheet" href="./reserve.css">
+<script defer src="./reserve.js"></script>
+<link rel="stylesheet" href="./classics.css">
+<script defer src="./classics.js"></script>
+<link rel="stylesheet" href="./policy.css">
+<script defer src="./policy.js"></script>
+<link rel="stylesheet" href="./automation.css">
+<script defer src="./automation.js"></script>
+<link rel="stylesheet" href="./history.css">
+<script defer src="./history.js"></script>
+<script defer src="./calendar.js"></script>
+<script defer src="../admin-session.js"></script>
+<script defer src="./login.js"></script>
+</head><body>
+<main id="login-shell">
+<header><svg viewBox="0 0 200 140" aria-hidden="true" fill="none" stroke="currentColor">
+<g transform="rotate(18 100 70)" stroke-width=".8">
+<circle cx="100" cy="70" r="57"/><ellipse cx="100" cy="70" rx="39" ry="57"/><ellipse cx="100" cy="70" rx="15" ry="57"/>
+<path d="M43 70H157 M47 50Q100 30 153 50 M47 90Q100 110 153 90 M60 30Q100 15 140 30 M60 110Q100 125 140 110"/>
+</g><g transform="rotate(-23 100 70)"><path d="M46 51C-46 64 28 93 100 92S246 65 154 51" stroke-width="1.6"/><circle cx="169" cy="84" r="4" fill="currentColor"/></g></svg>
+<div class="brand">MOVEN</div><div class="sub">Admin</div></header>
+<section aria-labelledby="heading">
+<h1 id="heading">Вход в панель</h1>
+<p role="status" id="notice">Проверяем доступ…</p>
+<button hidden id="retry">Повторить проверку</button>
+<form hidden id="form" method="post">
+<label for="email">Электронная почта</label>
+<input id="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254">
+<label for="password">Пароль</label>
+<div class="field"><input id="password" type="password" autocomplete="current-password" required>
+<button id="eye" type="button" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<button id="submit" type="submit">Войти</button>
+</form>
+<form hidden id="invite-form" method="post">
+<label for="invite-password">Новый пароль</label>
+<input id="invite-password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required>
+<label for="invite-confirmation">Повторите пароль</label>
+<input id="invite-confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required>
+<button id="invite-submit" type="submit">Сохранить пароль</button>
+</form>
+
+<a id="back" href="../">← Вернуться в MOVEN</a>
+</section>
+</main>
+<div id="inside" hidden class="admin-dashboard">
+
+  <div class="admin-topbar">
+    <div class="admin-wordmark">
+      <strong>MOVEN</strong> <span>Admin</span>
+    </div>
+
+    <div class="admin-account">
+      <span class="admin-avatar" title="Администратор">A</span>
+      <button id="logout" type="button"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3M13 3h7a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-7"/></svg><span>Выйти</span></button>
+    </div>
+  </div>
+
+  <nav class="admin-nav" aria-label="Разделы панели">
+<button type="button" class="active" aria-current="page"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></svg><span>Обзор</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Календарь</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span>Резерв</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="m3 8 18-5M7 3l3 4M14 2l3 3M3 13h18"/></svg><span>Классика</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c5-2 9-6 9-12V5l-9-3-9 3v5c0 6 4 10 9 12z"/><path d="m8 12 3 3 5-6"/></svg><span>Правила</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7z"/></svg><span>Автоматизация</span></button>
+<button type="button" disabled><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 9 9M3 5v7h7M12 7v5l3 2"/></svg><span>История</span></button>
+</nav>
+
+  <div id="history-panel" class="admin-content" role="main" hidden></div>
+  <div id="automation-panel" class="admin-content" role="main" hidden></div>
+  <div id="overview-panel" class="admin-content" role="main">
+
+    <div class="admin-page-heading">
+      <h1>Обзор</h1>
+      <div class="admin-page-actions"><time id="overview-date"></time><button id="refresh" type="button" title="Обновить данные"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-1L3 9M3 3v6h6M4 17a9 9 0 0 0 15 1l2-3M15 15h6v6"/></svg><span>Обновить</span></button></div>
+    </div>
+
+    <div class="overview-feedback">
+      <p id="overview-status" role="status"></p>
+
+    </div>
+
+    <div id="overview-content" hidden>
+
+      <h2>Сегодня</h2>
+
+      <div id="overview-today" class="overview-heroes"></div>
+
+      <div class="overview-section-heading">
+        <h2>Ближайшие дни</h2>
+        <button class="calendar-link" disabled>
+          <span>Весь календарь</span><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="overview-table-wrap">
+        <table class="overview-table">
+          <thead>
+            <tr>
+              <th scope="col">Дата</th>
+              <th scope="col">Фильм</th>
+              <th scope="col">Сериал</th>
+              <th scope="col">Статус</th>
+            </tr>
+          </thead>
+          <tbody id="overview-week"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+
+<div id="reserve-panel"
+     class="admin-content reserve-content"
+     role="main" hidden>
+
+  <div class="admin-page-heading">
+    <h1>Резерв</h1>
+    <button id="reserve-refresh"
+            type="button">Обновить</button>
+  </div>
+
+  <div class="reserve-media-tabs"
+       aria-label="Тип произведения">
+    <button id="reserve-movie"
+            type="button"
+            aria-pressed="true"
+            class="active">Фильмы</button>
+
+    <button id="reserve-tv"
+            type="button"
+            aria-pressed="false">Сериалы</button>
+  </div>
+
+  <div id="reserve-summary"
+       class="reserve-summary" hidden>
+
+    <div class="reserve-stat">
+      <span>Всего в резерве</span>
+      <strong id="reserve-total">—</strong>
+    </div>
+
+    <div class="reserve-stat">
+      <span>Подтверждено</span>
+      <strong id="reserve-confirmed">—</strong>
+    </div>
+
+    <div class="reserve-stat">
+      <span>Готово по правилам</span>
+      <strong id="reserve-ready"
+              class="reserve-green">—</strong>
+    </div>
+
+    <div class="reserve-stat">
+      <span>Ожидает проверки</span>
+      <strong id="reserve-unverified"
+              class="reserve-gold">—</strong>
+    </div>
+
+    <div class="reserve-stat">
+      <span>Категория E</span>
+      <strong id="reserve-e">—</strong>
+    </div>
+
+    <div class="reserve-stat">
+      <span>Категория D</span>
+      <strong id="reserve-d">—</strong>
+    </div>
+
+  </div>
+
+  <form id="reserve-filters"
+        class="reserve-filters">
+
+    <input id="reserve-search"
+           type="search"
+           maxlength="120"
+           placeholder="Поиск произведения"
+           aria-label="Поиск произведения">
+
+    <select id="reserve-category"
+            aria-label="Сохранённая категория">
+      <option value="">Все категории</option>
+      <option value="E">Категория E</option>
+      <option value="D">Категория D</option>
+    </select>
+
+    <select id="reserve-state"
+            aria-label="Статус проверки">
+      <option value="">Все статусы</option>
+      <option value="READY">Готово по правилам</option>
+      <option value="UNVERIFIED">Ожидает проверки</option>
+      <option value="UNAVAILABLE">Недоступно</option>
+      <option value="BELOW_POLICY">Ниже требований</option>
+      <option value="MISSING_METADATA">Нет метаданных</option>
+      <option value="NOT_READY">Не готово</option>
+    </select>
+
+    <select id="reserve-rating"
+            aria-label="Минимальный рейтинг">
+      <option value="">Любой рейтинг</option>
+      <option value="7.5">От 7,5</option>
+      <option value="8">От 8,0</option>
+      <option value="8.5">От 8,5</option>
+      <option value="9">От 9,0</option>
+    </select>
+
+    <button type="submit"
+            id="reserve-apply">Применить</button>
+
+    <button type="button"
+            id="reserve-reset">Сбросить</button>
+
+  </form>
+
+  <p id="reserve-feedback" role="status"></p>
+
+  <div id="reserve-data" hidden>
+
+    <div class="reserve-list-heading">
+      <h2>Произведения</h2>
+      <span id="reserve-count"></span>
+    </div>
+
+    <div class="overview-table-wrap">
+      <table class="overview-table reserve-table">
+        <thead>
+          <tr>
+            <th>Произведение</th>
+            <th>Рейтинг</th>
+            <th>Голоса</th>
+            <th>Категория</th>
+            <th>Статус</th>
+          </tr>
+        </thead>
+        <tbody id="reserve-rows"></tbody>
+      </table>
+    </div>
+
+    <div class="reserve-pagination">
+      <button id="reserve-prev"
+              type="button">← Назад</button>
+
+      <span id="reserve-page"></span>
+
+      <button id="reserve-next"
+              type="button">Далее →</button>
+    </div>
+
+    <p class="reserve-note">
+      Категории и фильтры используют сохранённые данные.
+      Подтверждённые показатели отображаются отдельно.
+      Готовность по правилам не гарантирует доступность
+      произведения для конкретной даты календаря.
+    </p>
+
+  </div>
+</div>
+
+
+<div id="classics-panel"
+     class="admin-content reserve-content classics-content"
+     role="main" hidden>
+
+  <div class="admin-page-heading">
+    <h1>Классика</h1>
+    <button id="classics-refresh"
+            type="button">Обновить</button>
+  </div>
+
+  <p class="classics-intro">
+    Ручное назначение произведений с возможностью
+    исключения по количеству голосов.
+    Остальные редакционные требования сохраняются.
+  </p>
+
+  <form id="classics-filters" class="classics-filters">
+    <label>
+      Дата публикации
+      <input id="classics-date" type="date" required>
+    </label>
+
+    <label>
+      Тип произведения
+      <select id="classics-media">
+        <option value="movie">Фильмы</option>
+        <option value="tv">Сериалы</option>
+      </select>
+    </label>
+
+    <label>
+      Поиск в каталоге
+      <input id="classics-search" type="search"
+             maxlength="120" placeholder="Название">
+    </label>
+
+    <label class="classics-checkbox">
+      <input id="classics-eligible" type="checkbox">
+      Только подходящие
+    </label>
+
+    <button type="submit">Найти</button>
+  </form>
+
+  <p id="classics-feedback" role="status"></p>
+  <p id="classics-outcome" role="status"></p>
+
+  <div id="classics-data" hidden>
+
+    <section class="classics-position">
+      <div id="classics-current-image"
+           class="classics-current-image"></div>
+      <div>
+        <div class="reserve-secondary">
+          Текущее назначение
+        </div>
+        <h2 id="classics-current-title"></h2>
+        <p id="classics-current-category"></p>
+        <p id="classics-position-status"></p>
+      </div>
+    </section>
+
+    <div class="classics-summary">
+      <div class="reserve-stat">
+        <span>В каталоге по запросу</span>
+        <strong id="classics-total">—</strong>
+      </div>
+      <div class="reserve-stat">
+        <span>Подтверждено</span>
+        <strong id="classics-confirmed">—</strong>
+      </div>
+      <div class="reserve-stat">
+        <span>Подходят для даты</span>
+        <strong id="classics-ready"
+                class="reserve-green">—</strong>
+      </div>
+      <div class="reserve-stat">
+        <span>Исключение по голосам</span>
+        <strong id="classics-exceptions"
+                class="reserve-gold">—</strong>
+      </div>
+    </div>
+
+    <div class="reserve-list-heading">
+      <h2>Кандидаты</h2>
+      <span id="classics-count"></span>
+    </div>
+
+    <div class="overview-table-wrap">
+      <table class="overview-table reserve-table classics-table">
+        <thead>
+          <tr>
+            <th>Произведение</th>
+            <th>Рейтинг</th>
+            <th>Голоса</th>
+            <th>Доступность</th>
+            <th>Действие</th>
+          </tr>
+        </thead>
+        <tbody id="classics-rows"></tbody>
+      </table>
+    </div>
+
+    <div class="reserve-pagination">
+      <button id="classics-prev"
+              type="button">← Назад</button>
+      <span id="classics-page"></span>
+      <button id="classics-next"
+              type="button">Далее →</button>
+    </div>
+
+    <p class="reserve-note">
+      Назначенное произведение автоматически закрепляется.
+      Сохраняется категория позиции календаря.
+      Неподтверждённые рейтинги не дают права назначения.
+    </p>
+
+  </div>
+</div>
+
+
+<div id="policy-panel"
+  class="admin-content policy-content"
+  role="main" hidden>
+
+  <div class="admin-page-heading">
+    <h1>Правила</h1>
+    <button id="policy-refresh"
+      type="button">Обновить</button>
+  </div>
+
+  <p class="policy-description">
+    Настройки редакционного отбора
+    фильмов и сериалов на год вперёд.
+  </p>
+
+  <p id="policy-feedback" role="status"></p>
+
+  <div id="policy-data" hidden>
+
+    <div class="policy-versions">
+      <section class="policy-card">
+        <p>Действующая версия</p>
+        <strong id="policy-active-version"></strong>
+        <p class="policy-muted">
+          Используется автоматизацией
+        </p>
+      </section>
+
+      <section class="policy-card">
+        <p>Черновик</p>
+        <strong id="policy-draft-version"></strong>
+        <p class="policy-muted">
+          Не изменяет действующий календарь
+        </p>
+      </section>
+    </div>
+
+    <form id="policy-form">
+
+      <div class="policy-editor">
+
+<section class="policy-card">
+  <h2>Фильмы</h2>
+
+  <div class="policy-levels">
+
+<div class="policy-level">
+  <h3>Категория E</h3>
+  <label for="policy-movie-e-rating">
+    Минимальный рейтинг
+  </label>
+  <input id="policy-movie-e-rating"
+    type="number" min="0" max="10"
+    step="0.01" required>
+  <label for="policy-movie-e-votes">
+    Минимум голосов
+  </label>
+  <input id="policy-movie-e-votes"
+    type="number" min="0"
+    max="9007199254740991"
+    step="1" required>
+  <p class="policy-active-value"
+    id="policy-movie-e-active"></p>
+</div>
+
+<div class="policy-level">
+  <h3>Категория D</h3>
+  <label for="policy-movie-d-rating">
+    Минимальный рейтинг
+  </label>
+  <input id="policy-movie-d-rating"
+    type="number" min="0" max="10"
+    step="0.01" required>
+  <label for="policy-movie-d-votes">
+    Минимум голосов
+  </label>
+  <input id="policy-movie-d-votes"
+    type="number" min="0"
+    max="9007199254740991"
+    step="1" required>
+  <p class="policy-active-value"
+    id="policy-movie-d-active"></p>
+</div>
+
+  </div>
+
+  <div class="policy-distribution">
+    <label for="policy-movie-e-percent">
+      Годовая доля категории E, %
+    </label>
+    <input id="policy-movie-e-percent"
+      type="number" min="1" max="99"
+      step="1" required>
+
+    <p id="policy-movie-distribution"></p>
+
+    <progress class="policy-progress"
+      id="policy-movie-progress"
+      max="100" value="0"></progress>
+
+    <p class="policy-active-value"
+      id="policy-movie-active-distribution"></p>
+  </div>
+</section>
+
+<section class="policy-card">
+  <h2>Сериалы</h2>
+
+  <div class="policy-levels">
+
+<div class="policy-level">
+  <h3>Категория E</h3>
+  <label for="policy-tv-e-rating">
+    Минимальный рейтинг
+  </label>
+  <input id="policy-tv-e-rating"
+    type="number" min="0" max="10"
+    step="0.01" required>
+  <label for="policy-tv-e-votes">
+    Минимум голосов
+  </label>
+  <input id="policy-tv-e-votes"
+    type="number" min="0"
+    max="9007199254740991"
+    step="1" required>
+  <p class="policy-active-value"
+    id="policy-tv-e-active"></p>
+</div>
+
+<div class="policy-level">
+  <h3>Категория D</h3>
+  <label for="policy-tv-d-rating">
+    Минимальный рейтинг
+  </label>
+  <input id="policy-tv-d-rating"
+    type="number" min="0" max="10"
+    step="0.01" required>
+  <label for="policy-tv-d-votes">
+    Минимум голосов
+  </label>
+  <input id="policy-tv-d-votes"
+    type="number" min="0"
+    max="9007199254740991"
+    step="1" required>
+  <p class="policy-active-value"
+    id="policy-tv-d-active"></p>
+</div>
+
+  </div>
+
+  <div class="policy-distribution">
+    <label for="policy-tv-e-percent">
+      Годовая доля категории E, %
+    </label>
+    <input id="policy-tv-e-percent"
+      type="number" min="1" max="99"
+      step="1" required>
+
+    <p id="policy-tv-distribution"></p>
+
+    <progress class="policy-progress"
+      id="policy-tv-progress"
+      max="100" value="0"></progress>
+
+    <p class="policy-active-value"
+      id="policy-tv-active-distribution"></p>
+  </div>
+</section>
+
+      </div>
+
+      <div class="policy-actions">
+        <button id="policy-save" type="submit"
+          class="policy-primary">
+          Сохранить черновик
+        </button>
+
+        <button id="policy-restore"
+          type="button">
+          Восстановить сохранённые значения
+        </button>
+      </div>
+
+    </form>
+
+    <section class="policy-card policy-preview-card">
+      <h2>Предварительный пересчёт</h2>
+
+      <p class="policy-muted">
+        Сегодняшний день и ближайшие 7 дней
+        защищены. Закреплённые произведения
+        нельзя заменить другими.
+      </p>
+
+      <button id="policy-preview"
+        type="button" disabled>
+        Рассчитать изменения
+      </button>
+
+      <div id="policy-preview-result" hidden>
+        <p id="policy-preview-status"
+          role="status"></p>
+
+        <div id="policy-stats"
+          class="policy-stats"></div>
+
+        <p id="policy-conflict"></p>
+
+        <details id="policy-changes" hidden>
+          <summary>
+            Изменения календаря
+          </summary>
+
+          <div class="policy-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Дата</th>
+                  <th>Тип</th>
+                  <th>Текущий ID</th>
+                  <th>Новый ID</th>
+                  <th>Категория</th>
+                </tr>
+              </thead>
+              <tbody id="policy-change-rows"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <p id="policy-plan-note"
+          class="policy-muted"></p>
+      </div>
+
+      <div class="policy-activation">
+        <button id="policy-activate"
+          type="button" disabled>
+          Активировать правила
+        </button>
+        <p class="policy-muted">
+          Активация требует полного плана
+          и отдельного подтверждения.
+        </p>
+      </div>
+    </section>
+
+    <p id="policy-outcome" role="status"></p>
+
+  </div>
+</div>
+
+<div id="calendar-panel" class="admin-content calendar-content"
+     role="main" hidden>
+
+  <div class="admin-page-heading">
+    <h1>Календарь</h1>
+    <span id="calendar-range" class="calendar-range"></span>
+  </div>
+
+  <div class="calendar-toolbar">
+
+    <div class="calendar-month-control">
+      <button id="calendar-prev" type="button"
+              aria-label="Предыдущий месяц">
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.7"
+             aria-hidden="true">
+          <path d="m15 6-6 6 6 6"/>
+        </svg>
+      </button>
+
+      <h2 id="calendar-month"></h2>
+
+      <button id="calendar-next" type="button"
+              aria-label="Следующий месяц">
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.7"
+             aria-hidden="true">
+          <path d="m9 6 6 6-6 6"/>
+        </svg>
+      </button>
+    </div>
+
+    <button id="calendar-today" type="button">Сегодня</button>
+
+    <div class="calendar-filters">
+      <select id="calendar-media"
+              aria-label="Тип произведения">
+        <option value="all">Фильмы и сериалы</option>
+        <option value="movie">Фильмы</option>
+        <option value="tv">Сериалы</option>
+      </select>
+
+      <select id="calendar-category"
+              aria-label="Категория">
+        <option value="all">Все категории</option>
+        <option value="E">Категория E</option>
+        <option value="D">Категория D</option>
+      </select>
+
+      <button id="calendar-refresh"
+              type="button">Обновить</button>
+    </div>
+  </div>
+
+  <p id="calendar-status" role="status"></p>
+
+  <div id="calendar-data" hidden>
+
+    <div class="calendar-legend">
+      <span><i class="legend-dot protected"></i>Защищено</span>
+      <span><i class="legend-dot editable"></i>Доступно для изменений</span>
+      <span><i class="legend-dot pinned"></i>Закреплено</span>
+    </div>
+
+    <div class="overview-table-wrap">
+      <table class="overview-table calendar-table">
+        <thead>
+          <tr>
+            <th scope="col">Дата</th>
+            <th scope="col" class="calendar-movie">Фильм</th>
+            <th scope="col" class="calendar-tv">Сериал</th>
+            <th scope="col">Статус</th>
+          </tr>
+        </thead>
+        <tbody id="calendar-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+</body></html>

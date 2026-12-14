@@ -52,6 +52,7 @@
     :"Oswald Cobblepot begins a bloody battle for power on the dark streets of a devastated Gotham after the fall of Falcone's criminal empire.";
 
   function seriesOverview(film){
+    if(film?._movenEditorial)return film.overview;
     const overview=filmSynopsis(film.overview);
     return overview||(window.KGSeries.rawId(film.id)===penguinId?penguinOverview():'');
   }
@@ -136,11 +137,11 @@
     if(!root)return;const rails=[...root.querySelectorAll('.kg-sh-categories,.kg-sh-platform-scroll,.kg-sh-scroll')].map(el=>el.scrollLeft);const focused=root.contains(document.activeElement)?['data-sh-platform','data-sh-category','data-sh-more','data-sh-open','data-kg-bookmark'].map(key=>[key,document.activeElement.getAttribute(key)]).find(([,value])=>value!==null):null;
     remember([data.hero,...data.popular,...data.premieres,...(data.top||[]),...data.schedule.map(x=>x.show)]);
     const liveHero=root.querySelector('[data-sh-hero]');
-    const holder=document.createElement('div');holder.innerHTML=`<div class="kg-sh-categories">${categories.map(([key,text])=>`<button type="button" data-sh-category="${key}" aria-pressed="${category===key}">${key==='all'?icon('spark',14):''}${esc(uiText(text))}</button>`).join('')}</div>${heroMarkup(data.hero)}<section class="kg-sh-platforms">${heading('Сервисы')}${regionControls()}<div class="kg-sh-platform-scroll">${platformMarkup()}</div></section><section class="kg-sh-schedule">${heading('График выхода новых серий',`<button type="button" data-sh-period>${esc(uiText(period===7?'Неделя':'Месяц'))}${icon('chevron',14)}</button>`)}<div class="kg-sh-scroll" data-sh-schedule data-sh-feed="schedule">${feedMarkup('schedule')}</div></section><section class="kg-sh-premieres">${heading('Топ лучших сериалов')}<div class="kg-sh-scroll" data-sh-feed="top">${feedMarkup('top')}</div></section><section class="kg-sh-premieres">${heading('Громкие премьеры и продолжения')}<div class="kg-sh-scroll" data-sh-feed="premieres">${feedMarkup('premieres')}</div></section><section class="kg-sh-popular-section">${heading('Популярно в сети',`<button type="button" data-sh-sort>${esc(uiText(['Популярность','Рейтинг','Новинки'][sortMode]))}${icon('chevron',14)}</button>`)}<div class="kg-sh-grid" data-sh-feed="popular">${feedMarkup('popular')}</div></section><div class="kg-sh-empty" data-sh-empty hidden>${icon('info',30)}<h4>${esc(uiText('Релизы не найдены'))}</h4><p>${esc(uiText('На данной платформе пока нет добавленных премьер в этом разделе.'))}</p><button type="button" data-sh-reset>${esc(uiText('Показать все сериалы'))}</button></div><p class="kg-sh-data-status" data-sh-status role="status"></p>`;
+    const holder=document.createElement('div');holder.innerHTML=`<div class="kg-sh-categories">${categories.map(([key,text])=>`<button type="button" data-sh-category="${key}" aria-pressed="${category===key}">${key==='all'?icon('spark',14):''}${esc(uiText(text))}</button>`).join('')}</div>${heroMarkup(calendarSeries()||data.hero)}<section class="kg-sh-platforms">${heading('Сервисы')}${regionControls()}<div class="kg-sh-platform-scroll">${platformMarkup()}</div></section><section class="kg-sh-schedule">${heading('График выхода новых серий',`<button type="button" data-sh-period>${esc(uiText(period===7?'Неделя':'Месяц'))}${icon('chevron',14)}</button>`)}<div class="kg-sh-scroll" data-sh-schedule data-sh-feed="schedule">${feedMarkup('schedule')}</div></section><section class="kg-sh-premieres">${heading('Топ лучших сериалов')}<div class="kg-sh-scroll" data-sh-feed="top">${feedMarkup('top')}</div></section><section class="kg-sh-premieres">${heading('Громкие премьеры и продолжения')}<div class="kg-sh-scroll" data-sh-feed="premieres">${feedMarkup('premieres')}</div></section><section class="kg-sh-popular-section">${heading('Популярно в сети',`<button type="button" data-sh-sort>${esc(uiText(['Популярность','Рейтинг','Новинки'][sortMode]))}${icon('chevron',14)}</button>`)}<div class="kg-sh-grid" data-sh-feed="popular">${feedMarkup('popular')}</div></section><div class="kg-sh-empty" data-sh-empty hidden>${icon('info',30)}<h4>${esc(uiText('Релизы не найдены'))}</h4><p>${esc(uiText('На данной платформе пока нет добавленных премьер в этом разделе.'))}</p><button type="button" data-sh-reset>${esc(uiText('Показать все сериалы'))}</button></div><p class="kg-sh-data-status" data-sh-status role="status"></p>`;
     const personal=root.querySelector('#kg-home-personal-tv');
 
     if(liveHero){
-      liveHero.hidden=!data.hero;
+      liveHero.hidden=!(calendarSeries()||data.hero);
 
       for(const child of [...root.children]){
         if(child!==liveHero&&child!==personal)child.remove();
@@ -170,7 +171,9 @@
       updateHero(data.hero);
     }else{
       root.append(...holder.children);
-      heroKey=String(data.hero?.id);
+      heroKey='';
+      const initialHero=calendarSeries()||data.hero;
+      if(initialHero)remember([initialHero]);
       queueParallax();
     }
     localizeInterfaceMarkup(root);root.querySelectorAll('.kg-sh-categories,.kg-sh-platform-scroll,.kg-sh-scroll').forEach((el,i)=>el.scrollLeft=rails[i]||0);if(focused)root.querySelector(`[${focused[0]}="${focused[1]}"]`)?.focus({preventScroll:true});applyPlatform(platform);
@@ -193,7 +196,53 @@
     const selected=value==='all'?(data.hero||featured.get(category)):candidates.find(f=>f.id===data.hero?.id)||candidates[0]||seeds().find(f=>service(f)===value);
     if(selected&&!loading)updateHero(selected);
   }
+  function calendarSeries(){
+    const item=window.KGDailyEditorial?.get("tv");
+
+    if(!item)return null;
+
+    const row=window.KGDailyEditorial.localize(
+      item,filmLanguage,selectMovieText
+    );
+
+    const normalized=window.KGSeries.normalize({
+      ...row,
+      name:row.title,
+      original_name:row.original_title
+    });
+
+    if(
+      !normalized ||
+      Number(window.KGSeries.rawId(normalized.id))
+        !==Number(row.id) ||
+      Number(normalized.id)===Number(row.id)
+    ){
+      throw new Error(
+        "Invalid editorial TV identity"
+      );
+    }
+
+    return {
+      ...row,
+      ...normalized,
+      media_type:"tv",
+      title:row.title,
+      original_title:row.original_title,
+      backdrop_path:row.backdrop_path,
+      poster_path:row.poster_path,
+      overview:row.overview,
+      vote_average:row.vote_average,
+      vote_count:row.vote_count,
+      first_air_date:row.first_air_date,
+      release_date:row.first_air_date,
+      genres:row.genres||[],
+      number_of_seasons:row.number_of_seasons,
+      number_of_episodes:row.number_of_episodes
+    };
+  }
+
   function updateHero(f){
+    f=calendarSeries()||f;
     const hero=root?.querySelector('[data-sh-hero]');if(!hero||!f)return;
     remember([f]);const key=JSON.stringify([f.id,f.vote_average,f.number_of_episodes,f.overview,heroImage(f),service(f)]);if(key===heroKey)return;heroKey=key;
     const next=document.createElement('div');next.innerHTML=heroMarkup(f);const target=next.firstElementChild;
@@ -633,6 +682,7 @@
   }
 
   function syncHero(hero){
+    hero=calendarSeries()||hero;
     const live=root.querySelector('[data-sh-hero]');
 
     if(!hero){
@@ -869,6 +919,16 @@
       if(event.target.closest('[data-sh-retry]')){load(true);return;}
       const open=event.target.closest('[data-sh-open]');if(open){const f=allShows.get(open.dataset.shOpen);if(f)openSeries(f,open.matches('button,a')?open:open.querySelector('.kg-sh-primary')||open);}
     });
+    window.addEventListener("kg:editorial-calendar-changed",()=>syncHero(data.hero));
+    function scheduleSeriesMidnight(){
+      const now=Date.now();
+      const next=(Math.floor(now/DAY)+1)*DAY;
+      setTimeout(()=>{
+        syncHero(data.hero);
+        scheduleSeriesMidnight();
+      },next-now+50);
+    }
+    scheduleSeriesMidnight();
     window.addEventListener('scroll',queueParallax,{passive:true});window.addEventListener('resize',queueParallax,{passive:true});
     document.addEventListener('kg:media-change',event=>{
       if(event.detail.mediaType==='tv'){

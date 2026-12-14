@@ -2665,58 +2665,20 @@ function visibleHomeFilms(){
 }
 
 function currentHomeFeatured(){
-  const films=visibleHomeFilms();
+  const row=window.KGDailyEditorial?.get("movie");
 
-  if(!films.length)return null;
+  if(!row)return null;
 
-  const personal=window.KGPersonalPreferences;
-  const preferences=personal?.get();
-
-  // Preserve the original daily rotation.
-  const original=films[
-    (homeDayNumber()-1)%films.length
-  ];
-
-  if(!personal?.isActive(preferences)){
-    return original;
-  }
-
-  const scored=films.map(film=>({
-    film,
-    score:personal.score(film,preferences)
-  }));
-
-  // Equal preferences must not change the original rotation.
-  if(scored.every(item=>item.score===scored[0].score)){
-    return original;
-  }
-
-  const weighted=scored.map(item=>({
-    film:item.film,
-    weight:1+Math.floor(item.score/25)
-  }));
-
-  const total=weighted.reduce(
-    (sum,item)=>sum+item.weight,0
+  const item=window.KGDailyEditorial.localize(
+    row,filmLanguage,selectMovieText
   );
 
-  // Deterministic daily selection, independent of page reloads.
-  const day=Math.floor(Date.now()/86400000);
-
-  let hash=day>>>0;
-  hash=Math.imul(hash^(hash>>>16),0x45d9f3b);
-  hash=Math.imul(hash^(hash>>>16),0x45d9f3b);
-  hash=(hash^(hash>>>16))>>>0;
-
-  let ticket=(hash/4294967296)*total;
-
-  for(const item of weighted){
-    ticket-=item.weight;
-
-    if(ticket<0)return item.film;
-  }
-
-  return original;
+  return {
+    ...item,
+    _cc:item.verifiedCountries?.[0]||"",
+    _homeProductionCountries:
+      item.verifiedCountries||[]
+  };
 }
 
 function homePaletteFilms(films,featured,alternatives){
@@ -2734,17 +2696,18 @@ function currentHomePalette(){
   return featured?homePaletteFilms(films,featured,homeEditorial.alternatives):[];
 }
 function findHomeFilm(id){
-  return [...visibleHomeFilms(),...homeEditorial.films,...currentHomePalette()].find(f=>String(f.id)===String(id));
+  return [currentHomeFeatured(),...visibleHomeFilms(),...homeEditorial.films,...currentHomePalette()]
+    .find(f=>f&&String(f.id)===String(id));
 }
 function homeFilmYear(f){return (f.release_date||"").slice(0,4);}
 function homeFeatureMarkup(f,d,expandedFilm=null){
-  const title=esc(d?.title||f.title||f.original_title||uiText("Фильм"));
+  const title=esc((f._movenEditorial?f.title:d?.title)||f.title||f.original_title||uiText("Фильм"));
   const year=homeFilmYear(f);
   const rating=Number(f.vote_average)||0;
-  const synopsis=(d&&d.overview)||filmSynopsis(f.overview)||uiText("Описание пока недоступно.");
+  const synopsis=(!f._movenEditorial&&d?.overview)||filmSynopsis(f.overview)||uiText("Описание пока недоступно.");
   const poster=filmPosterMarkup({...f, title:d?.title || f.title, localizedPoster:d?.localizedPoster});
   const isExpanded=expandedFilm&&String(expandedFilm.id)===String(f.id);
-  const label = `<p class="font-micro-caption text-micro-caption uppercase tracking-wider text-primary font-bold mb-2">${uiText("Выбор дня · Программа № {number}", {number: homeDayNumber()})}</p>`;
+  const label = `<p class="font-micro-caption text-micro-caption uppercase tracking-wider text-primary font-bold mb-2">${uiText("Выбор дня MOVEN")}</p>`;
   if (isExpanded) return label + selectedFilmHtml(expandedFilm);
   return `${label}
 <div class="relative flex gap-3.5 items-start">
@@ -2903,8 +2866,18 @@ document.addEventListener("kg:watched-change",()=>{
   }
 });
 
+function refreshPublishedMovie(){
+  const film=currentHomeFeatured();
+  if(!film)return false;
+  const feature=$("kg-home-feature");
+  if(D.selected?._placement!=="home"||!feature.querySelector("[data-selected-film]")){
+    renderHomeFeature(film,homeEditorial.directorData.get(film.id),null);
+  }
+  return true;
+}
+
 function renderHomeEditorialMessage(message,action){
-  $("kg-home-feature").innerHTML=`<p class="font-micro-caption text-micro-caption text-primary font-bold uppercase tracking-wider">${uiText("Выбор дня")}</p><p role="status" class="font-body-sm text-body-sm text-text-muted mt-2">${esc(uiText(message))}</p>${action?`<button type="button" data-home-act="${action}" class="mt-3 px-3 py-2 rounded-lg bg-surface-container-highest text-primary-container font-label-sm text-label-sm font-semibold">${uiText(action==="set-key"?"Добавить ключ TMDB":"Повторить загрузку")}</button>`:""}`;
+  if(!refreshPublishedMovie()) $("kg-home-feature").innerHTML=`<p class="font-micro-caption text-micro-caption text-primary font-bold uppercase tracking-wider">${uiText("Выбор дня")}</p><p role="status" class="font-body-sm text-body-sm text-text-muted mt-2">${esc(uiText(message))}</p>${action?`<button type="button" data-home-act="${action}" class="mt-3 px-3 py-2 rounded-lg bg-surface-container-highest text-primary-container font-label-sm text-label-sm font-semibold">${uiText(action==="set-key"?"Добавить ключ TMDB":"Повторить загрузку")}</button>`:""}`;
   $("kg-home-europe").innerHTML=`<p class="font-body-sm text-body-sm text-text-muted py-2">${uiText("Фильмы появятся после загрузки данных.")}</p>`;
 }
 async function loadHomeEditorial(force=false){
@@ -3132,6 +3105,17 @@ function scheduleDailyRefresh(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkDailyRefresh();});
 window.addEventListener("pageshow",checkDailyRefresh);
+window.addEventListener("kg:editorial-calendar-changed",refreshPublishedMovie);
+queueMicrotask(refreshPublishedMovie);
+function scheduleMovieMidnight(){
+  const now=Date.now();
+  const next=(Math.floor(now/86400000)+1)*86400000;
+  setTimeout(()=>{
+    refreshPublishedMovie();
+    scheduleMovieMidnight();
+  },next-now+50);
+}
+scheduleMovieMidnight();
 window.addEventListener("focus",checkDailyRefresh);
 const refreshForNewKey=()=>{
   homeEditorial.loadedKey="";

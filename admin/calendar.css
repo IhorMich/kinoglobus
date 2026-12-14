@@ -651,3 +651,215 @@
   flex:0 0 auto;
   accent-color:#43edcc;
 }
+
+
+/* Atomic editorial move preview */
+.editorial-move-summary{
+  display:grid;
+  gap:10px;
+  min-width:0;
+  padding:12px;
+  border:1px solid rgba(231,200,136,.32);
+  border-radius:12px;
+  background:rgba(231,200,136,.045);
+}
+
+.editorial-move-summary[hidden]{
+  display:none;
+}
+
+.editorial-move-summary h3{
+  margin:0;
+  font-size:14px;
+  color:#e7c888;
+}
+
+.editorial-move-summary p{
+  margin:0;
+  line-height:1.45;
+}
+
+.editorial-move-position{
+  display:grid;
+  gap:8px;
+  min-width:0;
+  padding:10px;
+  border-radius:9px;
+  background:rgba(255,255,255,.035);
+}
+
+.editorial-move-date{
+  font-size:12px;
+  font-weight:600;
+  color:#43edcc;
+  overflow-wrap:anywhere;
+}
+
+.editorial-move-work{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+
+.editorial-move-work .replacement-poster{
+  width:44px;
+  height:66px;
+  flex:0 0 44px;
+  overflow:hidden;
+}
+
+.editorial-move-details{
+  display:grid;
+  gap:4px;
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+
+.editorial-move-note{
+  font-size:12px;
+  color:#e7c888;
+}
+
+@media(max-width:480px){
+  .editorial-move-summary{
+    padding:8px;
+  }
+
+  .editorial-move-position{
+    padding:8px;
+  }
+}
+
+
+/* Constrain the move dialog without hiding overflowing controls. */
+.replacement-dialog{
+  box-sizing:border-box;
+  max-width:calc(100vw - 28px);
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.replacement-dialog *, .replacement-dialog *::before,
+.replacement-dialog *::after{
+  box-sizing:border-box;
+}
+.replacement-dialog > *,
+.replacement-dialog .editorial-confirmation > *,
+.replacement-dialog .editorial-move-summary > *,
+.replacement-dialog .editorial-move-position > *{
+  min-width:0;
+  max-width:100%;
+}
+.replacement-dialog .editorial-confirmation,
+.replacement-dialog .editorial-move-summary,
+.replacement-dialog .editorial-move-position,
+.replacement-dialog .replacement-items{
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+}
+.replacement-dialog .replacement-current > :last-child,
+.replacement-dialog .editorial-exception > span,
+.replacement-dialog .replacement-candidate-copy{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.replacement-dialog .replacement-modes button,
+.replacement-dialog .replacement-footer button,
+.replacement-dialog .replacement-search button{
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.replacement-dialog .replacement-search input,
+.replacement-dialog .replacement-search select,
+.replacement-dialog textarea{
+  min-width:0;
+  max-width:100%;
+}
+@media(max-width:480px){
+  .replacement-dialog{
+    padding:12px;
+    width:calc(100vw - 24px);
+    max-width:calc(100vw - 24px);
+  }
+  .replacement-dialog .editorial-confirmation{padding:8px;}
+  .replacement-dialog .replacement-search{
+    grid-template-columns:minmax(0,1fr);
+  }
+  .replacement-dialog .replacement-search select{
+    grid-column:auto;
+  }
+  .replacement-dialog .replacement-search button{width:100%;}
+  .replacement-dialog .replacement-modes{flex-wrap:wrap;}
+  .replacement-dialog .replacement-footer{flex-wrap:wrap;}
+}
+
+/* Keep the mobile scroll container free of inline padding.
+   Give each direct child an explicit, bounded content area instead. */
+@media(max-width:480px){
+  #replacement-dialog{
+    padding-inline:0;
+    padding-block:12px;
+  }
+  #replacement-dialog > *{
+    box-sizing:border-box;
+    width:auto;
+    min-width:0;
+    max-width:calc(100% - 24px);
+    margin-inline:12px;
+  }
+  #replacement-dialog .replacement-heading h2{
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  #replacement-dialog .replacement-close{
+    width:32px;
+    min-width:32px;
+    flex:0 0 32px;
+    padding:4px;
+  }
+  #replacement-dialog .replacement-search > *,
+  #replacement-dialog .editorial-confirmation > *,
+  #replacement-dialog .editorial-move-summary > *,
+  #replacement-dialog .editorial-move-position > *{
+    min-width:0;
+    max-width:100%;
+    margin-inline:0;
+  }
+  #replacement-dialog .replacement-search input,
+  #replacement-dialog .replacement-search select,
+  #replacement-dialog .replacement-search button,
+  #replacement-dialog textarea{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  #replacement-dialog .editorial-exception input{
+    width:18px;
+    height:18px;
+    min-width:18px;
+    min-height:18px;
+    max-width:18px;
+    flex:0 0 18px;
+    margin:2px 0 0;
+    padding:0;
+  }
+  #replacement-dialog .editorial-exception span{
+    flex:1 1 0;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  #replacement-dialog .replacement-footer button{
+    flex:1 1 130px;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+  }
+  #replacement-dialog .editorial-move-summary{
+    align-self:stretch;
+    width:100%;
+    min-width:0;
+  }
+}

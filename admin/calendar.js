@@ -520,8 +520,13 @@
         'Подтверждаю исключение из рейтинговых требований')
     );
 
+    const moveSummary=el('section','editorial-move-summary');
+    moveSummary.id='editorial-move-summary';
+    moveSummary.hidden=true;
+    moveSummary.setAttribute('aria-label','Перенос произведения');
+
     confirmation.append(
-      previewInfo,reasonLabel,reasonInput,exceptionLabel
+      previewInfo,moveSummary,reasonLabel,reasonInput,exceptionLabel
     );
 
     footer.append(cancel,apply);
@@ -602,6 +607,8 @@
       reasonInput.value='';
       exceptionInput.checked=false;
       previewInfo.textContent='';
+      moveSummary.replaceChildren();
+      moveSummary.hidden=true;
 
       if(mode==='tmdb'){
         apply.textContent='Проверить произведение';
@@ -1036,10 +1043,22 @@
 
 
     const editorialErrors={
+      EDITORIAL_MOVE_NO_RESERVE:
+        'Нет подходящей замены в резерве для прежней даты. Перенос невозможен.',
+      EDITORIAL_MOVE_SOURCE_PINNED:
+        'Произведение уже закреплено на другой дате. Автоматический перенос запрещён.',
+      EDITORIAL_MOVE_SOURCE_PROTECTED:
+        'Произведение уже показано или его прежняя дата защищена.',
+      EDITORIAL_MOVE_AMBIGUOUS:
+        'Найдено несколько назначений. Требуется проверка календаря.',
+      EDITORIAL_MOVE_PLAN_CHANGED:
+        'План переноса изменился. Откройте замену и проверьте произведение повторно.',
+      EDITORIAL_MOVE_CONFIRMATION_REQUIRED:
+        'Необходимо подтвердить перенос обеих позиций.',
       EDITORIAL_INVALID_EVIDENCE:
         'Не подтверждены обязательные метаданные.',
       EDITORIAL_PREVIEW_CHANGED:
-        'Данные TMDB изменились. Выполните проверку повторно.',
+        'Данные TMDB или план переноса изменились. Выполните проверку повторно.',
       EDITORIAL_EXCEPTION_CONFIRMATION_REQUIRED:
         'Необходимо подтвердить редакторское исключение.',
       EDITORIAL_REPLACEMENT_REQUIRED:
@@ -1080,6 +1099,136 @@
       };
     }
 
+
+    function validMove(move,candidate){
+      if(move===null)return true;
+
+      return !!move
+        &&move.sourceId===candidate.id
+        &&typeof move.sourceDate==='string'
+        &&/^\d{4}-\d{2}-\d{2}$/.test(move.sourceDate)
+        &&move.sourceDate!==day.date
+        &&move.sourceDate>data.today
+        &&['E','D'].includes(move.sourceCategory)
+        &&Number.isSafeInteger(move.replacement?.id)
+        &&move.replacement.id>0
+        &&move.replacement.id!==candidate.id
+        &&move.replacement.id!==card.tmdbId
+        &&move.replacement.category===move.sourceCategory
+        &&move.replacement.reason===null
+        &&typeof move.replacement.title==='string'
+        &&!!move.replacement.title.trim()
+        &&Number.isFinite(move.replacement.rating)
+        &&move.replacement.rating>=0
+        &&move.replacement.rating<=10
+        &&Number.isSafeInteger(move.replacement.votes)
+        &&move.replacement.votes>=0;
+    }
+
+    function moveDate(date){
+      return dateLabel(date,{
+        day:'numeric',month:'long',year:'numeric'
+      });
+    }
+
+    function moveCard(label,date,work,previous,category){
+      const section=el('div','editorial-move-position');
+
+      section.append(
+        el('div','editorial-move-date',
+          label+' · '+moveDate(date)+' · '+category)
+      );
+
+      section.append(
+        el('div','replacement-muted','Сейчас: '+previous)
+      );
+
+      const row=el('div','editorial-move-work');
+      const poster=el('div','replacement-poster');
+      const placeholder=el(
+        'span','replacement-poster-placeholder','Нет постера'
+      );
+
+      poster.append(placeholder);
+
+      if(typeof work.posterPath==='string'
+         &&/^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i
+           .test(work.posterPath)){
+        const img=el('img');
+        img.alt='';
+        img.loading='lazy';
+        img.decoding='async';
+        img.referrerPolicy='no-referrer';
+
+        img.addEventListener('load',()=>{
+          placeholder.hidden=true;
+        },{once:true});
+
+        img.addEventListener('error',()=>{
+          img.remove();
+          placeholder.hidden=false;
+        },{once:true});
+
+        img.src='https://image.tmdb.org/t/p/w185'
+          +work.posterPath;
+
+        poster.append(img);
+      }
+
+      const details=el('div','editorial-move-details');
+
+      details.append(
+        el('div','replacement-name',work.title)
+      );
+
+      if(work.originalTitle
+         &&work.originalTitle!==work.title){
+        details.append(
+          el('div','replacement-muted',work.originalTitle)
+        );
+      }
+
+      details.append(
+        el('div','replacement-muted',
+          '★ '+work.rating.toFixed(1)+' · '+
+          new Intl.NumberFormat('ru-RU')
+            .format(work.votes)+' голосов')
+      );
+
+      row.append(poster,details);
+      section.append(row);
+
+      return section;
+    }
+
+    function renderMove(result,candidate){
+      moveSummary.replaceChildren();
+      moveSummary.hidden=!result.move;
+
+      if(!result.move)return;
+
+      const move=result.move;
+
+      moveSummary.append(
+        el('h3','','Произведение уже запланировано'),
+        el('p','replacement-muted',
+          'Будут изменены две позиции календаря. '+
+          'На прежнюю дату назначается произведение из резерва.'),
+        moveCard(
+          'Новая дата',day.date,
+          {...result,posterPath:candidate.posterPath},
+          card.title,card.category
+        ),
+        moveCard(
+          'Освободившаяся дата',move.sourceDate,
+          move.replacement,result.title,move.sourceCategory
+        ),
+        el('p','editorial-move-note',
+          'Обе замены выполняются одновременно. '+
+          'При ошибке календарь останется без изменений.')
+      );
+    }
+
     async function checkSelected(candidate){
       clearPreview();
       loading=true;
@@ -1089,7 +1238,7 @@
 
       try{
         const response=await call(
-          'tmdb-preview',
+          'tmdb-move-preview',
           selectionBody(candidate),
           AbortSignal.timeout(30000)
         );
@@ -1121,6 +1270,8 @@
           result.category!==card.category||
           result.revision!==revision||
           result.requiresPin!==true||
+          !Object.hasOwn(result,'move')||
+          !validMove(result.move,candidate)||
           typeof result.exception!=='boolean'||
           typeof result.eligible!=='boolean'||
           typeof result.title!=='string'||
@@ -1137,6 +1288,7 @@
           return;
         }
 
+        renderMove(result,candidate);
         approvedPreview=result;
         confirmation.hidden=false;
 
@@ -1153,10 +1305,13 @@
             :' Рейтинговые требования соблюдены.')+
           ' Произведение будет закреплено на выбранную дату.';
 
-        message.textContent=
-          'Проверка пройдена. Укажите причину назначения.';
+        message.textContent=result.move
+          ?'Перенос возможен. Проверьте обе даты и укажите причину.'
+          :'Проверка пройдена. Укажите причину назначения.';
 
-        apply.textContent='Назначить произведение';
+        apply.textContent=result.move
+          ?'Перенести и заменить'
+          :'Назначить произведение';
         reasonInput.focus();
 
       }catch{
@@ -1203,6 +1358,11 @@
           ?'\n\nРедакторское закрепление. Причина: '+editorialReason+
            (verified.exception?'\nПодтверждено рейтинговое исключение.':'')
           :'')
+        +(isTmdb&&verified.move
+          ?'\\n\\nПрежняя дата: '+verified.move.sourceDate+
+           '. Новое произведение: «'+
+           verified.move.replacement.title+'».'
+          :'')
         +(day.date===data?.today
           ?'\n\nВнимание: произведение сегодняшнего дня уже могло быть показано пользователям.'
           :'')
@@ -1213,7 +1373,9 @@
       replacementDialog.querySelectorAll('button')
         .forEach(button=>button.disabled=true);
 
-      message.textContent='Сохраняем замену…';
+      message.textContent=isTmdb&&verified.move
+        ?'Выполняем перенос и замену…'
+        :'Сохраняем замену…';
 
       let outcome='Результат не подтверждён.';
       let failed=true;
@@ -1223,7 +1385,7 @@
         const body=selectionBody(candidate);
 
         const response=await call(
-          isTmdb?'tmdb-place':'replace',
+          isTmdb?'tmdb-move-place':'replace',
           isTmdb?{
             ...body,
             reason:editorialReason,
@@ -1258,6 +1420,17 @@
           &&(!isTmdb||(
             result.editorial===true&&result.pinned===true
           ))
+          &&(!isTmdb||!verified.move||(
+            result.moved===true
+            &&result.move?.sourceDate===verified.move.sourceDate
+            &&result.sourceReplacement?.date===verified.move.sourceDate
+            &&result.sourceReplacement?.media===media
+            &&result.sourceReplacement?.previousId===candidate.id
+            &&result.sourceReplacement?.replacementId===
+              verified.move.replacement.id
+            &&result.sourceReplacement?.category===
+              verified.move.sourceCategory
+          ))
         ){
           saved=true;
         }
@@ -1290,6 +1463,27 @@
             ?'Редакторское назначение успешно сохранено.'
             :'Произведение успешно заменено.';
           failed=false;
+
+          if(isTmdb&&verified.move){
+            const source=data.days.find(
+              row=>row.date===verified.move.sourceDate
+            );
+
+            if(source&&(
+                source[media]?.tmdbId!==
+                  verified.move.replacement.id
+                ||source[media]?.category!==
+                  verified.move.sourceCategory
+            )){
+              outcome='Перенос подтверждён сервером, но прежняя позиция изменилась. Проверьте календарь.';
+              failed=true;
+            }else{
+              outcome='Перенос выполнен. На '+moveDate(
+                verified.move.sourceDate
+              )+' назначено «'+
+              verified.move.replacement.title+'».';
+            }
+          }
         }else{
           outcome=
             'Получено подтверждение сервера, но позиция изменилась. Проверьте календарь.';

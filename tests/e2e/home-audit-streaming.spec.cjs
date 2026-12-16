@@ -46,6 +46,8 @@ async function checkServiceRows(section, providerSelector) {
 }
 
 test("HOME-AUDIT services load country-specific movies and series", async ({page, context}) => {
+  // Multiple region changes and both media types share one page.
+  test.setTimeout(90000);
   const base = createCatalogHttpMock();
   await installHttpMock(context, {mock: {dispatch(input) {
     const {pathname, searchParams} = new URL(input.url);

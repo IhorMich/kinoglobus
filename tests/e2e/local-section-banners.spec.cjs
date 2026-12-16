@@ -204,26 +204,32 @@ for(const banner of banners){
           height:banner.height
         });
 
-        const row=await image.evaluate(
-          async el=>{
-
-            await el.decode();
-
-            const rect=el.getBoundingClientRect();
-            const style=getComputedStyle(el);
-
+        await expect(image).toBeVisible();
+        let row;
+        await expect.poll(async () => {
+          row = await image.evaluate(async el => {
+            try {
+              await el.decode();
+            } catch (error) {
+              if (el.isConnected) throw error;
+              return null;
+            }
+            if (!el.isConnected) return null;
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
             return {
-              src:el.currentSrc,
-              width:el.naturalWidth,
-              height:el.naturalHeight,
-              complete:el.complete,
-              renderedWidth:rect.width,
-              renderedHeight:rect.height,
-              display:style.display,
-              visibility:style.visibility
+              src: el.currentSrc,
+              width: el.naturalWidth,
+              height: el.naturalHeight,
+              complete: el.complete,
+              renderedWidth: rect.width,
+              renderedHeight: rect.height,
+              display: style.display,
+              visibility: style.visibility
             };
-          }
-        );
+          });
+          return Boolean(row && row.src === expectedUrl && row.renderedWidth > 0 && row.renderedHeight > 0);
+        }, {message: "Current banner must finish decoding and have a layout"}).toBe(true);
 
         expect(row.renderedWidth)
           .toBeGreaterThan(0);

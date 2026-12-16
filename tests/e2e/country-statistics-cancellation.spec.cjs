@@ -28,6 +28,7 @@ test('FT-01.14 Country statistics cancellation and resume', async ({page,context
   async function stored(code){return page.evaluate(async code=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('moven-country-statistics',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});try{const tx=db.transaction(['catalogues','films'],'readonly');const read=(store)=>new Promise((resolve,reject)=>{const r=tx.objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const [catalogues,films]=await Promise.all([read('catalogues'),read('films')]);const meta=catalogues.find(x=>x.key.startsWith(code+':'));return {meta,record:meta&&films.find(x=>x.time===meta.time&&x.films.every(f=>f.origin_country.includes(code)))};}finally{db.close();}},code);}
   try{
     const r=await page.goto('/',{waitUntil:'domcontentloaded'});expect(r.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
     await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();
     await open('IT');await expect.poll(()=>held).toBe(true);expect(pages('IT')).toEqual([1,2]);pass('Italy statistics request pending');
     await expect(detail.locator('[data-statistics-progress]')).toBeVisible();await expect(detail.locator('.kgc-stat-number')).toHaveCount(0);pass('Italy catalogue not completed');

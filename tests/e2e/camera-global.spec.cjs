@@ -730,6 +730,11 @@ async ({page,context}) => {
 
         pass("Globe stopped");
 
+        // Result presentation can scroll the WebGL canvas out of view.
+        // Animation intentionally pauses there, so observe it while visible.
+        await page.locator("#earth-webgl-canvas").scrollIntoViewIfNeeded();
+        await expect(page.locator("#earth-webgl-canvas")).toBeInViewport();
+
         await expect.poll(
             () => page.evaluate(
                 () => window.__globeTest.cameraZ

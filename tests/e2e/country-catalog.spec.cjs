@@ -46,6 +46,7 @@ test("FT-01.10 Country catalog controls and navigation", async ({page, context})
     });
 
     expect(response.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     const openJourney = page.locator(
         'body > nav.kg-bottom-nav [data-view="journey"]'

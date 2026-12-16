@@ -365,11 +365,15 @@ test("FT-01.08 permanent focused globe return", async ({ page }) => {
 
         const code = attempt === 1 ? "IT" : "JP";
 
+        const previousFrame = (await snapshot()).frames;
         const country = await focusCountry(code);
 
         await expect.poll(async () => {
             const s = await snapshot();
 
+            // The second country has the same camera distance. Only a fresh
+            // render can confirm that the new rotation reached the canvas.
+            if (s.frames <= previousFrame || s.rotationX == null || s.rotationY == null) return Infinity;
             return Math.abs(
                 s.cameraZ - s.focusZ
             );

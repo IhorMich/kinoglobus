@@ -23,7 +23,9 @@ test('FT-01.12 Country statistics persistent cache and TTL', async ({page,contex
   const tile=s=>root.locator(`[data-passport-section="${s}"]`);
   const count=code=>requests.filter(r=>r.code===code).length;
   const pages=code=>requests.filter(r=>r.code===code).map(r=>r.n);
-  async function boot(reload=false){const r=await (reload?page.reload({waitUntil:'domcontentloaded'}):page.goto('/',{waitUntil:'domcontentloaded'}));expect(r.status()).toBe(200);await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();}
+  async function boot(reload=false){const r=await (reload?page.reload({waitUntil:'domcontentloaded'}):page.goto('/',{waitUntil:'domcontentloaded'}));expect(r.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
+    await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();}
   async function open(code){await root.locator('#kgc-catalog-search').fill(code==='IT'?'Италия':'Франция');await root.locator(`[data-catalog-country="${code}"] [data-open-country="${code}"]`).click();await expect(root).toHaveAttribute('data-code',code);await tile('rating').click();}
   async function rating(value){await expect(detail.locator('.kgc-stat-number')).toHaveText(value,{timeout:30000});}
   async function back(){await detail.locator('[data-passport-back]').click();await root.locator('[data-atlas-back]').first().click();await expect(root).toHaveAttribute('data-page','catalog');}

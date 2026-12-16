@@ -1694,6 +1694,14 @@ rotatingGroup.add(flagPinGroup);
         }
       }
 
+      // The full-screen film dialog completely covers the WebGL canvas.
+      // Its live collection updates on open and close, including nested cards.
+      const filmDialogs = document.getElementsByClassName('kg-film-dialog');
+      const coveredByDialog = () => filmDialogs.length > 0 ||
+        document.getElementById("journey")?.open ||
+        document.getElementById("kg-hall-of-fame")?.open ||
+        document.getElementById("kg-viewing-history")?.open ||
+        document.getElementById("kg-viewing-statistics")?.open;
       let globeInView = true;
       const globeVisibility = new IntersectionObserver(([entry]) => {
         globeInView = entry.isIntersecting;
@@ -1737,7 +1745,7 @@ function globeFrameDecision(state, now, interval) {
       function animate() {
         requestAnimationFrame(animate);
 
-        if (!globeInView || document.hidden || settings.open ||
+        if (!globeInView || document.hidden || settings.open || coveredByDialog() ||
             document.documentElement.classList.contains('kg-launch-pending')) {
           lastGlobeFrame = null;
           globeFrameState.previous = null;

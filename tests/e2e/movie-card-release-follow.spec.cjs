@@ -15,7 +15,9 @@ test(
     (future?"future premiere":"released movie"),
 async ({page, context}) => {
 
-    test.setTimeout(120000);
+    // The future-premiere flow verifies persistence across four full reloads.
+    const readyTimeout = 15000;
+    test.setTimeout(120000 + (future ? 4 * readyTimeout : 0));
     await page.emulateMedia({reducedMotion: "reduce"});
 
     const ID = future ? 910015 : 910001;
@@ -239,7 +241,7 @@ async ({page, context}) => {
     async function waitReady() {
         await expect(
             page.locator("#kg-launch-splash")
-        ).toHaveCount(0, {timeout: 15000});
+        ).toHaveCount(0, {timeout: readyTimeout});
 
         await page.waitForFunction(() =>
             typeof window.KGFilmCard?.openDialog
@@ -277,13 +279,18 @@ async ({page, context}) => {
         await expect(bookmark).toBeVisible();
     }
 
+    let reloadNumber = 0;
     async function reloadCard() {
-        await page.reload({
-            waitUntil: "domcontentloaded"
+        await test.step("Reload movie card " + (++reloadNumber), async () => {
+            const start = Date.now();
+            await page.reload({waitUntil: "domcontentloaded"});
+            await waitReady();
+            const ready = Date.now();
+            await openCard();
+            console.log("CARD_RELOAD_MS", reloadNumber, {
+                page: ready - start, card: Date.now() - ready
+            });
         });
-
-        await waitReady();
-        await openCard();
     }
 
     async function expectWatched(value) {

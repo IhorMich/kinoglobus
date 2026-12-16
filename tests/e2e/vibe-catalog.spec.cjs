@@ -137,6 +137,15 @@ for(const [media,contracts] of [
                 const isKeyword=
                     url.pathname==="/3/search/keyword";
 
+                // Collection previews keep loading after switching to the mood palette.
+                // Pass their distinct catalogue queries through to the normal HTTP mock.
+                const p = url.searchParams;
+                if (isDiscover && p.get("vote_average.gte")==="6.5" &&
+                    ["20","60","300"].includes(p.get("vote_count.gte")) &&
+                    p.has("with_origin_country") && p.has("with_genres")) {
+                    return route.fallback();
+                }
+
                 if(!isDiscover&&!isKeyword){
                     await route.fallback();
                     return;

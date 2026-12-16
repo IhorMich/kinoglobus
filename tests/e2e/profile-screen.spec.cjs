@@ -20,6 +20,7 @@ test("PROFILE-01 local profile lifecycle", async ({ page, context }) => {
   const response = await page.goto("/", {
     waitUntil: "domcontentloaded"
   });
+  await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
   expect(response.status()).toBe(200);
 

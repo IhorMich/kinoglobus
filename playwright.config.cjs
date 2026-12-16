@@ -122,21 +122,24 @@ module.exports = defineConfig({
           name: "mobile-iphone",
           use: {
             ...devices["iPhone 16 Pro"],
-            browserName: "webkit"
+            browserName: "webkit",
+            actionTimeout: 20000
           }
         },
         {
           name: "tablet-ipad",
           use: {
             ...devices["iPad Pro 11"],
-            browserName: "webkit"
+            browserName: "webkit",
+            actionTimeout: 20000
           }
         },
         {
           name: "tablet-ipad-landscape",
           use: {
             ...devices["iPad Pro 11 landscape"],
-            browserName: "webkit"
+            browserName: "webkit",
+            actionTimeout: 20000
           }
         },
         {

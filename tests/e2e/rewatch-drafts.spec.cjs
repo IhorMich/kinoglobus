@@ -108,6 +108,7 @@ test("FT-01.10.5 Real repeat viewing drafts", async ({
   await page.goto("/", {
     waitUntil: "domcontentloaded"
   });
+  await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
   await page.waitForFunction(() =>
     typeof window.KGConfirmFilmRewatch === "function" &&
@@ -223,6 +224,7 @@ test("FT-01.10.5 Real repeat viewing drafts", async ({
   await page.reload({
     waitUntil: "domcontentloaded"
   });
+  await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
   await page.waitForFunction(() =>
     typeof window.KGConfirmFilmRewatch === "function" &&
@@ -293,6 +295,7 @@ test("FT-01.10.5 Real repeat viewing drafts", async ({
   await page.reload({
     waitUntil: "domcontentloaded"
   });
+  await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
   await page.waitForFunction(() =>
     typeof window.KGRewatchStorage?.getDraft === "function"

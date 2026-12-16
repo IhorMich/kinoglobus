@@ -457,6 +457,8 @@ test("FT-04.01 Movie collection watched counters",async({
 
   await expect(progress).toHaveCount(1);
 
+  await expect(progress).toHaveAttribute("max", "13");
+  await expect(progress).toHaveJSProperty("value", 1);
   const actualProgress=await progress.evaluate(
     node=>({value:node.value,max:node.max})
   );

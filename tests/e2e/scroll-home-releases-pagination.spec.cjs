@@ -26,7 +26,14 @@ async function scrollSnapshot(button) {
 }
 
 async function observeScroll(button) {
-  await button.scrollIntoViewIfNeeded();
+  await button.evaluate(el => el.scrollIntoView({
+    block: "center", inline: "nearest", behavior: "instant"
+  }));
+  // Avoid counting the browser's own scroll to a partially covered button.
+  await button.click({trial: true});
+  await button.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  ));
   await button.evaluate(el => {
     const nodes = [];
     let node = el.parentElement;

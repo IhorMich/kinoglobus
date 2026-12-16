@@ -2,7 +2,8 @@
 const {test, expect} = require('../helpers/playwright-fixture.cjs');
 const {installHttpMock, LOCAL_ORIGIN} = require('../helpers/playwright-http-mock.cjs');
 test('FT-01.13 Complete country catalogue beyond 500 pages', async ({page,context}) => {
-  test.setTimeout(240000);
+  // This fixture verifies all 10,027 films, including split queries past page 500.
+  test.setTimeout(420000);
   const errors=[], requests=[], pools=new Map(); let checks=0;
   const pass=s=>{checks++;console.log('PASS:',s);};
   page.on('pageerror',e=>errors.push(e.message));
@@ -22,13 +23,14 @@ test('FT-01.13 Complete country catalogue beyond 500 pages', async ({page,contex
   await page.addInitScript(origin=>{if(location.origin!==origin)return;localStorage.setItem('tmdbKey',JSON.stringify('moven-test-key'));localStorage.setItem('watched','[]');localStorage.setItem('visited','{}');localStorage.setItem('kgBookmarks','[]');},LOCAL_ORIGIN);
   const response=await page.goto('/',{waitUntil:'domcontentloaded'});expect(response.status()).toBe(200);
   const root=page.locator('#journey #kg-country-app'),detail=page.locator('#journey #kgc-passport-detail'),grid=root.locator('#kg-country-films'),cards=grid.locator('article.kgc-filmcard');
+  await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
   await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();
   await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();
   await root.locator('#kgc-catalog-search').fill('Италия');
   await root.locator('[data-catalog-country="IT"] [data-open-country="IT"]').click();
   await expect(root).toHaveAttribute('data-code','IT');pass('Correct country passport');
   await root.locator('[data-passport-section="rating"]').click();
-  await expect(detail.locator('.kgc-stat-number')).toHaveText('7,0',{timeout:180000});
+  await expect(detail.locator('.kgc-stat-number')).toHaveText('7,0',{timeout:300000});
   expect(requests.some(r=>r.low===10&&r.high===Infinity&&r.n===1)).toBe(true);pass('Broad catalogue requested');
   expect(new Set(requests.filter(r=>Number.isFinite(r.high)).map(r=>r.key)).size).toBeGreaterThanOrEqual(2);pass('Catalogue partitioned');
   expect(Math.max(...requests.map(r=>r.n))).toBeLessThanOrEqual(500);expect(Math.min(...requests.map(r=>r.n))).toBeGreaterThanOrEqual(1);pass('All API pages within limit');

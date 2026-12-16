@@ -610,16 +610,11 @@ async ({page,context}) => {
             );
         });
 
-        const control = controls.nth(match.index);
+        // The list of visible controls changes as the home page finishes rendering.
+        const control = page.locator(`button[data-kgs-theme="${theme}"]:visible`);
 
-        if(match.tag==="SELECT") {
-
-            await control.selectOption(theme);
-
-        } else {
-
-            await control.click();
-        }
+        await expect(control).toHaveCount(1);
+        await control.click();
 
         await expect(html).toHaveAttribute(
             "data-kg-theme",theme

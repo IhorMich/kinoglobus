@@ -164,6 +164,7 @@ test("FT-02.08 home recommendations activation and recovery",
     await page.goto("/", {
         waitUntil: "domcontentloaded"
     });
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     await expect.poll(async () =>
         page.evaluate(() => Boolean(

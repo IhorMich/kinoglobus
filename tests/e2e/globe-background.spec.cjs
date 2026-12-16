@@ -207,7 +207,7 @@ test('GLOBE-04 background rendering lifecycle', async ({ page, context }, testIn
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.locator('#kg-launch-splash')).toHaveCount(0);
+    await expect(page.locator('#kg-launch-splash')).toHaveCount(0, {timeout: 15000});
 
     const canvas = page.locator("#earth-webgl-canvas");
     await expect(canvas).toBeVisible({ timeout: 30000 });

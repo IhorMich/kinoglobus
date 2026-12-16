@@ -592,6 +592,7 @@ async function verifyActionStrip(strip, expected, kind) {
 
 test("FT-12.06 Series status Returning Series upcoming=True", async ({page, context}) => {
     test.setTimeout(90000);
+    await page.emulateMedia({reducedMotion: "reduce"});
     const episode = date => ({
         id: 993042, episode_number: 1, season_number: 1, name: NAME,
         runtime: 46, air_date: date, overview: "История о старом маяке."
@@ -727,6 +728,7 @@ test("FT-12.06 Series status Returning Series upcoming=True", async ({page, cont
 
 test("FT-12.06 Series status Ended upcoming=False", async ({page, context}) => {
     test.setTimeout(90000);
+    await page.emulateMedia({reducedMotion: "reduce"});
     const episode = date => ({
         id: 993042, episode_number: 1, season_number: 1, name: NAME,
         runtime: 46, air_date: date, overview: "История о старом маяке."
@@ -862,6 +864,7 @@ test("FT-12.06 Series status Ended upcoming=False", async ({page, context}) => {
 
 test("FT-12.06 Series status Canceled upcoming=False", async ({page, context}) => {
     test.setTimeout(90000);
+    await page.emulateMedia({reducedMotion: "reduce"});
     const episode = date => ({
         id: 993042, episode_number: 1, season_number: 1, name: NAME,
         runtime: 46, air_date: date, overview: "История о старом маяке."
@@ -997,6 +1000,7 @@ test("FT-12.06 Series status Canceled upcoming=False", async ({page, context}) =
 
 test("FT-12.06 Series status Ended upcoming=True", async ({page, context}) => {
     test.setTimeout(90000);
+    await page.emulateMedia({reducedMotion: "reduce"});
     const episode = date => ({
         id: 993042, episode_number: 1, season_number: 1, name: NAME,
         runtime: 46, air_date: date, overview: "История о старом маяке."

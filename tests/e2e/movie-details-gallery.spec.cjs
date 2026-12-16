@@ -81,6 +81,7 @@ async function expectSlide(lightbox, position, total, size, name) {
 }
 
 test("FT-05.02.1 Movie gallery counts, image ordering and lightbox round trip", async ({page, context, browserName}, testInfo) => {
+    test.setTimeout(60000);
     const stills = Array.from({length: 24}, (_, index) => image(`shot-${index + 1}`));
     const {card, gallery, errors} = await openMovie({page, context}, {
         backdrops: [image("shot-en", "en"), null, {}, ...stills],

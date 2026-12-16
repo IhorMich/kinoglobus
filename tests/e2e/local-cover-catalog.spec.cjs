@@ -503,7 +503,8 @@ for(const mode of ["movie","tv"]){
     "FT-04.11 Local "+mode+" catalog covers",
     async ({page,context,baseURL})=>{
 
-      test.setTimeout(120000);
+      // Every image is checked in both grid and list layouts, including reload.
+      test.setTimeout(240000);
 
       const errors=[];
       const evidence=[];

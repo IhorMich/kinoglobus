@@ -38,6 +38,7 @@ test("FT-03.09 open movie detail during recommendation redraw",
     await page.goto("/", {
         waitUntil: "domcontentloaded"
     });
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     await expect.poll(async () =>
         page.evaluate(() => Boolean(

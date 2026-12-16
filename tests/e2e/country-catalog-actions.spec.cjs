@@ -52,6 +52,7 @@ test("FT-01.10.5 Catalog country navigation", async ({page, context}) => {
     });
 
     expect(response.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     const journey = page.locator("#journey");
     const root = journey.locator("#kg-country-app");

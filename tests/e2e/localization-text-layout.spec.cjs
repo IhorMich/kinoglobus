@@ -71,7 +71,7 @@ async function setup(page, context, locale, expandedCopy) {
 
 async function expectTextFits(locator, name, clippingContainer = null) {
     await expect(locator, name).toBeVisible();
-    const geometry = await locator.evaluate((element, selector) => {
+    const measure = () => locator.evaluate((element, selector) => {
         const tolerance = 2;
         const container = selector ? element.closest(selector) : element;
         const bounds = container.getBoundingClientRect();
@@ -96,7 +96,12 @@ async function expectTextFits(locator, name, clippingContainer = null) {
         }
         return {fragments, out, width: Math.round(bounds.width), height: Math.round(bounds.height)};
     }, clippingContainer);
-    expect.soft(geometry.fragments, `${name} must paint text`).toBeGreaterThan(0);
+    // Hydration can replace the title between toBeVisible() and the range read.
+    let geometry;
+    await expect.poll(async () => {
+        geometry = await measure();
+        return geometry.fragments;
+    }, {message: name + " must paint text"}).toBeGreaterThan(0);
     expect.soft(geometry.out, `${name} (${geometry.width} × ${geometry.height})`).toEqual([]);
 }
 

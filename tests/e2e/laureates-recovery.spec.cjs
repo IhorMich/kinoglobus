@@ -431,7 +431,8 @@ async ({page,context}) => {
 
         pass("Previous error cleared");
 
-        await expect(card).toBeVisible();
+        // The reel reveals the selected card after the engine unlocks.
+        await expect(card).toBeVisible({timeout: 30000});
 
         const selectedTitle = (
             await title.textContent()

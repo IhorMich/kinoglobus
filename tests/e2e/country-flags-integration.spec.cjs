@@ -60,6 +60,7 @@ test("FT-01.05 real country passport flags", async ({page, context}) => {
     });
 
     expect(response.status()).toBe(200);
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
 
     const journey = page.locator("#journey");
 

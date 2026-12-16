@@ -34,6 +34,20 @@ test("Oscar search and independent language cache",
     const errors=[];
     const requests=[];
 
+    // Navigating while the catalogue is hydrating can abort unrelated detail
+    // fetches in WebKit. Track them without filtering any page errors.
+    const detailsInFlight = new Set();
+    page.on("request", request => {
+        const url = new URL(request.url());
+        if (url.hostname === "api.themoviedb.org" &&
+            /^\/3\/(movie|tv)\/\d+$/.test(url.pathname)) {
+            detailsInFlight.add(request);
+        }
+    });
+    const finished = request => detailsInFlight.delete(request);
+    page.on("requestfinished", finished);
+    page.on("requestfailed", finished);
+
     page.on("pageerror",error=>
         errors.push(error.message)
     );
@@ -245,6 +259,7 @@ test("Oscar search and independent language cache",
     }
 
     async function setLocale(locale,film){
+        await expect.poll(() => detailsInFlight.size, {timeout: 15000}).toBe(0);
         await page.evaluate(({locale,film})=>{
             localStorage.setItem(
                 "kgInterfaceLanguage",

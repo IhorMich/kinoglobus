@@ -651,6 +651,9 @@
 .kg-home-personal .kg-personal-arrows button { display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid rgb(var(--kg-primary)/.1);background:rgb(var(--kg-surface-container-low));color:rgb(var(--kg-on-surface)); }
 .kg-home-personal [data-recommendation-feed] { min-width:0; }
 .kg-home-personal [data-recommendation-feed] > div { display:flex;gap:14px;min-width:0;overflow-x:auto;margin-inline:0;padding:3px 0;scrollbar-width:none;scroll-snap-type:x proximity; }
+/* The partial-results divider changes card offsets. Preserve the reader's
+   scroll position instead of snapping to a different card after expansion. */
+.kg-home-personal [data-recommendation-feed] > div:has(> [data-recommendation-boundary="partial"]) { scroll-snap-type:none; }
 .kg-home-personal [data-recommendation-feed] > div::-webkit-scrollbar { display:none; }
 .kg-home-personal [data-recommendation-feed] > div > .kg-home-release-card,
 .kg-home-personal [data-recommendation-feed] > div > [data-recommendation-action="more"] { flex:0 0 calc((100% - 70px)/6);width:auto;min-width:0;scroll-snap-align:start; }

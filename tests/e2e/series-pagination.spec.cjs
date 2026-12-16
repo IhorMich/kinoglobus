@@ -52,6 +52,9 @@ test("FT-02.09 Series feed pagination", async ({
       `[data-sh-feed="${name}"]`
     );
 
+    // The episode schedule is fetched when it enters the viewport.
+    if (name === "schedule") await feed.scrollIntoViewIfNeeded();
+
     const cards = feed.locator("[data-sh-card]");
     const more = feed.locator(
       `[data-sh-feed-more="${name}"]`

@@ -802,6 +802,8 @@ async ({page,context}) => {
         path:test.info().outputPath(
             "oscar-detail-return.png"
         ),
+        // Keep tall WebKit captures below the Linux bitmap limit at high DPR.
+        scale: 'css',
         fullPage:true
     });
 

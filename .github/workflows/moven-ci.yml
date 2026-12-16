@@ -77,6 +77,8 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
 
       - name: Browser regression without macOS snapshots
+        env:
+          MOVEN_CI_MATRIX: "1"
         run: |
           mapfile -d '' -t specs < <(
             find tests/e2e -type f -name '*.spec.cjs' \

@@ -5,6 +5,8 @@ const {
     devices
 } = require("@playwright/test");
 
+// Matrix jobs keep failure screenshots and error logs. Local runs also record video and traces.
+const matrixRun = process.env.MOVEN_CI_MATRIX === "1";
 const runId = process.env.MOVEN_TEST_RUN_ID || null;
 
 if (
@@ -78,9 +80,9 @@ module.exports = defineConfig({
 
         screenshot: "only-on-failure",
 
-        video: "retain-on-failure",
+        video: matrixRun ? "off" : "retain-on-failure",
 
-        trace: "retain-on-failure"
+        trace: matrixRun ? "off" : "retain-on-failure"
     },
 
     projects: [

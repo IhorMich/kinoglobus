@@ -16,6 +16,7 @@ test(
 async ({page, context}) => {
 
     test.setTimeout(120000);
+    await page.emulateMedia({reducedMotion: "reduce"});
 
     const ID = future ? 910015 : 910001;
     const OTHER = 990032;
@@ -130,6 +131,7 @@ async ({page, context}) => {
         ({origin, film, other}) => {
 
         if (location.origin !== origin) return;
+        localStorage.setItem("kgGlobeQuality", "economy");
 
         if (localStorage.getItem(
             "ft0501552Initialized"

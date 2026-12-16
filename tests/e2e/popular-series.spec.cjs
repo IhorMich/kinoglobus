@@ -51,6 +51,8 @@ test("FT-02.06 popular series sorting and recovery",
           !q.has("with_watch_providers") &&
           !q.has("watch_region") &&
           !q.has("with_networks") &&
+          // Hidden gems uses the same sorting but caps the vote count.
+          !q.has("vote_count.lte") &&
           (
             sort === "popularity.desc" ||
             sort === "first_air_date.desc" ||

@@ -1001,6 +1001,17 @@
   // Update only the affected feed; preserve the rail and existing cards.
   function updateFeed(k){
     const rail=root?.querySelector(`[data-sh-feed="${k}"]`);if(!rail)return;
+    // Keep controls below a loaded schedule in place while the deferred
+    // refresh swaps episode cards for its shorter placeholder.
+    if(k==='schedule'){
+      if(apiKey && (!scheduleRequested || busy.has(k))){
+        if(rail.querySelector('[data-sh-card]')){
+          rail.style.minHeight=rail.getBoundingClientRect().height+'px';
+        }
+      }else{
+        rail.style.removeProperty('min-height');
+      }
+    }
     const left=rail.scrollLeft;
     remember((data[k]||[]).map(x=>k==='schedule'?x.show:x));
     const next=document.createElement('div');next.innerHTML=feedMarkup(k);

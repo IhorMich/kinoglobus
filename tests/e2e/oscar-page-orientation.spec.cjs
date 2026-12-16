@@ -54,6 +54,12 @@ async ({page,context}) => {
 
     test.setTimeout(180000);
 
+    // Exercise portrait → landscape → portrait even on a landscape project.
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width > viewport.height) {
+        await page.setViewportSize({width: viewport.height, height: viewport.width});
+    }
+
     const errors = [];
     const searches = [];
     const images = [];

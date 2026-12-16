@@ -7,7 +7,7 @@ const {createCatalogHttpMock} = require("../helpers/tmdb-http-routes.cjs");
 const ID = 910001;
 const KEY = `movie:${ID}`;
 const STORAGE = "kg.releaseFollows.v1";
-const DATE = "2026-12-10";
+const DATE = "2026-12-17";
 const NOW = new Date("2026-12-07T12:00:00+01:00");
 
 test("FT-07.05 Notification settings preserve saved preferences on validation and storage failures", async ({page, context}) => {
@@ -45,11 +45,10 @@ test("FT-07.05 Notification settings preserve saved preferences on validation an
 
     const follow = page.locator(`[data-selected-film="${ID}"]:visible [data-kg-follow="${KEY}"]`);
     const sheet = page.locator("dialog.kg-release-settings[open]");
-    const confirm = page.locator("dialog.kg-confirm-dialog[open]");
     const field = name => sheet.locator(`input[name="${name}"]`);
     const submit = sheet.locator('button[type="submit"]');
     const status = sheet.locator(".kg-rs-error");
-    const lead = value => sheet.locator(`input[name="lead"][value="${value}"]`);
+    const day = sheet.locator('input[name="reminder-option"][value="release-day"]');
     const records = () => page.evaluate(storage => JSON.parse(localStorage.getItem(storage)), STORAGE);
     const calendarKeys = () => page.evaluate(() => window.KGReleaseFollow.calendarItems().map(item => item.key));
 
@@ -61,7 +60,7 @@ test("FT-07.05 Notification settings preserve saved preferences on validation an
 
     async function openSettings() {
         await follow.click();
-        await confirm.locator("[data-removal-settings]").click();
+        await expect(sheet.locator("[data-rs-remove]")).toBeVisible();
         await expect(sheet).toBeVisible();
     }
 
@@ -74,11 +73,13 @@ test("FT-07.05 Notification settings preserve saved preferences on validation an
     expect((await page.goto("/", {waitUntil: "domcontentloaded"})).status()).toBe(200);
     await openCard();
     await openSettings();
-    await expect(lead(0)).toBeChecked();
+    await expect(day).not.toBeChecked();
+    await expect(sheet.locator("[data-rs-reminders]")).toContainText("Сохранён прежний интервал");
+    expect(await page.evaluate(item => window.KGReleaseAlerts.settings(item).lead, seed[KEY])).toBe(0);
     await expect(field("calendar")).toBeChecked();
     await toggle("releases", false);
     await expect(field("calendar")).toBeDisabled();
-    await expect(lead(0)).toBeDisabled();
+    await expect(day).toBeDisabled();
     await submit.click();
     await expect(status).toHaveText("Выберите, что отслеживать.");
     const before = await records();
@@ -121,13 +122,19 @@ test("FT-07.05 Notification settings preserve saved preferences on validation an
     await toggle("releases", true);
     await expect(field("calendar")).toBeEnabled();
     await expect(field("calendar")).toBeChecked();
-    await lead(10080).locator("..").click();
+    await sheet.locator('input[value="previous-week"]').locator("..").click();
+    const clock = field("reminder-clock");
+    await clock.fill("09:00");
+    await clock.dispatchEvent("change");
     await toggle("trailers", false);
     await submit.click();
+    await expect(sheet.locator(".kg-rs-saved-reminder")).toContainText("09:00");
+    await sheet.locator("[data-rs-done]").click();
     await expect(sheet).toHaveCount(0);
     expect(await calendarKeys()).toEqual([KEY]);
     expect((await records())[KEY]).toMatchObject({
-        followedAt: 123, settings: {releases: true, trailers: false, includeCalendar: true, lead: 10080}
+        followedAt: 123, settings: {releases: true, trailers: false, includeCalendar: true, lead: 10080,
+            reminder:{mode:"date-relative",daysBefore:7,time:"09:00"}}
     });
     expect(errors).toEqual([]);
     console.log("PASS: Reload restores trailer-only options and re-enabling releases restores calendar integration with the new lead");

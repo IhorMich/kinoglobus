@@ -13,6 +13,7 @@ test("FT-05.01 Movie calendar cross-section synchronization",
 async ({page, context}) => {
 
     test.setTimeout(120000);
+    await page.emulateMedia({reducedMotion: "reduce"});
 
     const ID = 910001;
     const OTHER = 990032;
@@ -160,6 +161,7 @@ async ({page, context}) => {
         ({origin, film, other}) => {
 
         if (location.origin !== origin) return;
+        localStorage.setItem("kgGlobeQuality", "economy");
 
         if (localStorage.getItem(
             "ft0501652Initialized"
@@ -233,10 +235,6 @@ async ({page, context}) => {
 
     const sheet = page.locator(
         "dialog[open]:has(#kg-vn-title)"
-    );
-
-    const removal = page.locator(
-        "dialog.kg-confirm-dialog[open]"
     );
 
     const state = () => page.evaluate(() => {
@@ -745,34 +743,10 @@ async ({page, context}) => {
         }
     }
 
-    async function openFollowConfirmation() {
-        await realClick(follow);
-
-        await expect(removal).toBeVisible();
-
-        await expect(removal).toContainText(
-            "Перестать следить?"
-        );
-
-        await expect(removal).toContainText(
-            expected.title
-        );
-    }
-
     async function openFollowSettings(active) {
-        if (active) {
-            await openFollowConfirmation();
-
-            await realClick(removal.locator(
-                "[data-removal-settings]"
-            ));
-
-            await expect(removal).toHaveCount(0);
-        } else {
-            await realClick(follow);
-        }
-
+        await realClick(follow);
         await expect(settings).toBeVisible();
+        await expect(settings.locator("[data-rs-remove]")).toHaveCount(active ? 1 : 0);
 
         await expect(settings.locator(
             ".kg-rs-project h2"
@@ -784,10 +758,16 @@ async ({page, context}) => {
     }
 
     async function saveFollowSettings() {
+        const releases = await settings.locator('input[name="releases"]').isChecked();
         await realClick(settings.locator(
             'button[type="submit"]'
         ));
 
+        if (releases) {
+            const panel = settings.locator(".kg-rs-saved-reminder");
+            await expect(panel).toContainText("09:00");
+            await realClick(panel.locator("[data-rs-done]"));
+        }
         await expect(settings).toHaveCount(0);
     }
 
@@ -935,6 +915,10 @@ async ({page, context}) => {
         await setSwitch("trailers", false);
         await setSwitch("calendar", true);
 
+        await realClick(settings.locator('input[value="release-day"]').locator(".."));
+        const clock = settings.locator('input[name="reminder-clock"]');
+        await clock.fill("09:00");
+        await clock.dispatchEvent("change");
         await saveFollowSettings();
 
         await verifyFollow(true);
@@ -1005,13 +989,9 @@ async ({page, context}) => {
 
         const beforeCancel = await record();
 
-        await openFollowConfirmation();
-
-        await realClick(removal.locator(
-            "[data-removal-cancel]"
-        ));
-
-        await expect(removal).toHaveCount(0);
+        await openFollowSettings(true);
+        await realClick(settings.locator("[data-rs-close]"));
+        await expect(settings).toHaveCount(0);
 
         await verifyFollow(true);
 
@@ -1021,7 +1001,7 @@ async ({page, context}) => {
 
         await expect(releaseRow).toHaveCount(1);
 
-        pass("Cancelled removal preserves subscription and open calendar row");
+        pass("Closing settings without unfollowing preserves subscription and open calendar row");
 
         // Disable calendar inclusion only.
         // The subscription itself must stay active.
@@ -1119,13 +1099,9 @@ async ({page, context}) => {
 
         // Remove the subscription completely.
 
-        await openFollowConfirmation();
-
-        await realClick(removal.locator(
-            "[data-removal-confirm]"
-        ));
-
-        await expect(removal).toHaveCount(0);
+        await openFollowSettings(true);
+        await realClick(settings.locator("[data-rs-remove]"));
+        await expect(settings).toHaveCount(0);
 
         await verifyFollow(false);
 

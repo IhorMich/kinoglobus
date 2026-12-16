@@ -20,6 +20,9 @@ test("FT-02.10 series switch scroll preservation", async ({
   page.on("pageerror", e => errors.push(e.message));
 
   const base = createCatalogHttpMock();
+  // Keep the mock air date and the browser's Warsaw day in sync.
+  const day = "2026-12-16";
+  await page.clock.setFixedTime(new Date(day + "T12:00:00Z"));
 
   const ids = Array.from(
     {length:17}, (_,i) => 920001+i
@@ -45,7 +48,7 @@ test("FT-02.10 series switch scroll preservation", async ({
 
           const kind = q.has("air_date.gte")
             ? (q.get("air_date.gte") ===
-               new Date().toISOString().slice(0,10)
+               day
                ? "schedule" : "premieres")
             : q.get("sort_by") === "vote_average.desc"
               ? "top" : "popular";
@@ -92,12 +95,7 @@ test("FT-02.10 series switch scroll preservation", async ({
           const data = JSON.parse(result.body);
           const id = Number(match[1]);
 
-          const today = new Date();
-          const date = [
-            today.getFullYear(),
-            String(today.getMonth()+1).padStart(2,"0"),
-            String(today.getDate()).padStart(2,"0")
-          ].join("-");
+          const date = day;
 
           const episode = {
             id:id+100000,
@@ -126,6 +124,7 @@ test("FT-02.10 series switch scroll preservation", async ({
   await context.addInitScript(key => {
     localStorage.setItem("tmdbKey",JSON.stringify(key));
     localStorage.setItem("kgSeriesMode","original");
+    localStorage.setItem("kgGlobeQuality","economy");
   },API_KEY);
 
   await page.goto("/",{
@@ -158,11 +157,17 @@ test("FT-02.10 series switch scroll preservation", async ({
     await expect(hub).not.toHaveAttribute(
       "aria-busy","true",{timeout:60000}
     );
-
-    for (const name of names) {
+    for (const name of ["top", "premieres", "popular"]) {
       await expect(feed(name).locator("[data-sh-card]"))
-        .toHaveCount(6,{timeout:30000});
+        .toHaveCount(name === "top" ? 8 : 6, {timeout:30000});
     }
+  };
+
+  const checkSchedule = async () => {
+    // The full episode scan starts only near the schedule.
+    await feed("schedule").scrollIntoViewIfNeeded();
+    await expect(feed("schedule").locator("[data-sh-card]"))
+      .toHaveCount(6,{timeout:30000});
   };
 
   const stable = () => page.evaluate(async () => {
@@ -199,7 +204,9 @@ test("FT-02.10 series switch scroll preservation", async ({
   const position = async selector => {
     const button = hub.locator(selector);
 
-    await button.scrollIntoViewIfNeeded();
+    await button.evaluate(el => el.scrollIntoView({
+      block:"center",inline:"nearest",behavior:"instant"
+    }));
     await stable();
 
     return button;
@@ -247,17 +254,18 @@ test("FT-02.10 series switch scroll preservation", async ({
 
     await button.click();
 
-    await expect.poll(
-      ()=>requests.length-requestStart,
-      {timeout:60000}
-    ).toBeGreaterThanOrEqual(4);
-
     await settle();
     await verify();
     await stable();
 
-    const after = await snapshot();
+    // Measure the real viewport before scrolling to load the deferred section.
     const afterY = await vertical(selector);
+    if (selector === "[data-sh-sort]") {
+      expect(Math.abs(afterY.top-beforeY.top), label+" sort control drift").toBeLessThanOrEqual(2);
+    }
+    await checkSchedule();
+    expect(requests.slice(requestStart).length).toBeGreaterThanOrEqual(4);
+    const after = await snapshot();
 
     console.log("SWITCH:",label);
     console.log("BEFORE:",JSON.stringify(before));
@@ -288,6 +296,7 @@ test("FT-02.10 series switch scroll preservation", async ({
   };
 
   await settle();
+  await checkSchedule();
 
   // Expand one feed using the actual UI.
   const more = feed("premieres").locator(

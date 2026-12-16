@@ -73,6 +73,8 @@ for (const [locale, text] of Object.entries(labels)) {
       await expect(trending.locator("h3")).toHaveText(text.trending);
       const period = trending.locator("[data-trend-period]");
       await expect(period).toHaveText(text.periods[0]);
+      // Keep the control clear of the fixed navigation on short viewports.
+      await period.evaluate(button => button.scrollIntoView({block: "center", behavior: "instant"}));
       await period.click();
       await expect(period).toHaveText(text.periods[1]);
 

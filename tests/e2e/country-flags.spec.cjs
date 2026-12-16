@@ -38,6 +38,8 @@ test("FT-01.05 country flags and historical states", async ({page, context}) => 
         typeof window.KGCountryApp?.countryFlag === "function"
     );
 
+    await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
+
     const assets = {
         IT: "assets/flags/it.svg",
         PL: "assets/flags/pl.svg",

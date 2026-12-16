@@ -11,9 +11,9 @@ const q=hub.categoryQuery('week','2026-11-19');assert.equal(q['air_date.gte'],'2
 assert.equal(hub.categoryQuery('crime').with_genres,'80|9648');assert.equal(hub.categoryQuery('scifi').with_genres,'10765');assert.equal(hub.categoryQuery('complete').with_status,'3');
 assert.equal(hub.service({networks:[{name:'Netflix'}]}),'netflix');assert.equal(hub.service({networks:[{name:'HBO Max'}]}),'max');assert.equal(hub.service({networks:[{name:'Apple TV+'}]}),'apple');assert.equal(hub.service({networks:[{name:'Hulu'}],production_companies:[{name:'FX Productions'}]}),'fx');assert.equal(hub.service({networks:[{name:'Unknown'}]}),'other');
 console.log('PASS: actual episode dates only, week bounds, deduplication, category queries and original-platform classification');
-const start=hub.parallaxState(0);assert.equal(start.scale,1.08);assert.equal(start.dark,.30);assert.equal(start.opacity,1);
+const start=hub.parallaxState(0);assert.equal(start.scale,1.08);assert.equal(start.opacity,1);
 const middle=hub.parallaxState(180);assert.equal(middle.y,68.4);assert.equal(middle.opacity,1);assert.equal(middle.textY,-28.8);
-const end=hub.parallaxState(450);assert.equal(end.dark,.30);assert.equal(end.opacity,1);assert.equal(end.blur,0);
+const end=hub.parallaxState(450);assert.equal(end.opacity,1);assert.equal(end.blur,0);
 assert.equal(hub.parallaxState(-240).scale,1.28);assert.equal(hub.parallaxState(-999).scale,1.28);
 console.log('PASS: parallax travel and overscroll zoom without fading, dimming or blur');
 

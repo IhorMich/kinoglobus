@@ -470,7 +470,7 @@ async ({page, context}) => {
         await expect(awards)
             .toHaveAttribute("aria-pressed","true");
 
-        await expect(awards).toContainText("Emmy winner");
+        await expect(awards).toHaveAccessibleName("Emmy winner");
 
         await expect(launch).toContainText("Explore");
 

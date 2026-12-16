@@ -106,3 +106,238 @@ button.kg-bookmark-hero {top: 45px;inset-inline-end: 12px;}
 button.kg-bookmark-edge {top: 0;inset-inline-end: 0;}
 .kg-bookmark-card > .jfilm {width: 100%;}
 .kg-diary-select-film {padding-inline-end: 40px;}
+
+
+/* FT-12.06.15.15 UNIFORM DETAIL ACTION STRIP */
+
+/* Preserve panel geometry and remove individual button paint. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed],
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed]:hover,
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed]:active {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+}
+
+/* Inactive actions use the same theme-dependent ink. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="false"] {
+    color: rgb(var(--kg-on-surface-variant)) !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="false"] svg,
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="false"] .kg-watched-icon,
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="false"] .material-symbols-outlined {
+    color: inherit !important;
+}
+
+/* Active actions use the common accent without button fill. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="true"] {
+    color: rgb(var(--kg-primary-container)) !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="true"] svg,
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="true"] .kg-watched-icon,
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="true"] .material-symbols-outlined {
+    color: inherit !important;
+}
+
+/* Material symbols preserve the outline/filled distinction. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="false"] .material-symbols-outlined {
+    font-variation-settings: "FILL" 0 !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed="true"] .material-symbols-outlined {
+    font-variation-settings: "FILL" 1 !important;
+}
+
+/* Bookmark, favorite and reminder SVG states. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > :is(
+    [data-kg-bookmark],
+    [data-kg-favorite],
+    [data-kg-follow]
+)[aria-pressed="false"] svg {
+    fill: none !important;
+    stroke: currentColor;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > :is(
+    [data-kg-bookmark],
+    [data-kg-favorite],
+    [data-kg-follow]
+)[aria-pressed="true"] svg {
+    fill: currentColor !important;
+    stroke: currentColor;
+}
+
+/* Watched status: accent circle and contrasting check. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > .kg-watched-button[aria-pressed="false"] svg {
+    fill: none !important;
+    stroke: currentColor !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg {
+    color: inherit !important;
+    stroke: currentColor !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg circle {
+    fill: currentColor !important;
+    stroke: currentColor !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg path:last-child {
+    fill: none !important;
+    stroke: rgb(var(--kg-on-primary)) !important;
+}
+
+/* Keep keyboard accessibility without persistent outlines. */
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed]:not(:focus-visible) {
+    outline: none !important;
+}
+
+:is(.kg-film-detail [data-kg-film-actions],.kg-episode-page .kg-ep-actions) > button[aria-pressed]:focus-visible {
+    outline: 2px solid rgb(var(--kg-primary-container)) !important;
+    outline-offset: -2px;
+}
+
+
+/* FT-12.06.15.15: filled watched icon in detail strips. */
+
+:is(
+    .kg-film-detail [data-kg-film-actions],
+    .kg-episode-page .kg-ep-actions
+) > .kg-watched-button[aria-pressed="true"] svg path:first-child {
+    fill: currentColor !important;
+    stroke: currentColor !important;
+}
+
+:is(
+    .kg-film-detail [data-kg-film-actions],
+    .kg-episode-page .kg-ep-actions
+) > .kg-watched-button[aria-pressed="true"] svg path:last-child {
+    fill: none !important;
+    stroke: rgb(var(--kg-on-primary)) !important;
+}
+
+
+/* FT-12.06.15.15 COLOR PRIORITY */
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="false"] {
+    color: rgb(var(--kg-on-surface-variant)) !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="true"] {
+    color: rgb(var(--kg-primary-container)) !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="false"] svg,
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="false"] .material-symbols-outlined,
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="true"] svg,
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="true"] .material-symbols-outlined {
+    color: inherit !important;
+}
+
+
+/* FT-12.06.15.15 STEEL CONTRAST */
+
+:root[data-kg-theme="steel"] :is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed][aria-pressed="true"] {
+    color: rgb(var(--kg-primary)) !important;
+}
+
+:root[data-kg-theme="steel"] :is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg path:last-child {
+    stroke: rgb(var(--kg-primary-container)) !important;
+}
+
+:root[data-kg-theme="steel"] :is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed]:focus-visible {
+    outline-color: rgb(var(--kg-primary)) !important;
+}
+
+
+/* FT-12.06.15.17 UNIFORM ICON GEOMETRY */
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed] {
+    display: grid !important;
+    place-items: center !important;
+    padding: 0 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed] svg {
+    display: block !important;
+    flex: none !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    max-width: 26px !important;
+    max-height: 26px !important;
+    stroke-width: 1.8 !important;
+    margin: 0 !important;
+    overflow: visible;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > button[aria-pressed] .material-symbols-outlined {
+    display: block !important;
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 26px !important;
+    line-height: 26px !important;
+    font-weight: 400 !important;
+    margin: 0 !important;
+    text-align: center;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button > span {
+    display: none !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button[aria-pressed="false"] svg circle {
+    stroke-width: 1.8 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button[aria-pressed="false"] svg path:last-child {
+    stroke-width: 1.8 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg path:first-child {
+    stroke-width: 1.8 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-watched-button[aria-pressed="true"] svg path:last-child {
+    stroke-width: 1.8 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-bookmark-button[aria-pressed="false"] .material-symbols-outlined {
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24 !important;
+}
+
+:is(.kg-film-detail .kg-film-detail-actions[data-kg-film-actions],.kg-episode-page .kg-film-detail-actions.kg-ep-actions) > .kg-bookmark-button[aria-pressed="true"] .material-symbols-outlined {
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24 !important;
+}
+
+
+/* FT-12.06.15.17 BOOKMARK OPTICAL SIZE */
+
+:is(
+    .kg-film-detail .kg-film-detail-actions[data-kg-film-actions],
+    .kg-episode-page .kg-film-detail-actions.kg-ep-actions
+) > .kg-bookmark-button[aria-pressed][data-kg-bookmark]
+    .material-symbols-outlined {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 34px !important;
+    line-height: 26px !important;
+    overflow: visible !important;
+    flex: none !important;
+}

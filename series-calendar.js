@@ -139,7 +139,7 @@
     };
   }
 
-  async function exportCalendar(row, fullSeason, lead) {
+  async function calendarEpisodes(row, fullSeason) {
     const {show,episode} = row;
     const listed = fullSeason ? await seasonFor(show,episode.season_number) : [];
     const today = key(new Date());
@@ -148,71 +148,622 @@
       (!fullSeason || item.episode_number >= episode.episode_number)
     ).map(item => [item.episode_number,item])).values()];
     if (!episodes.length) throw new Error('No release dates');
-    const events = episodes.map(item => ({
-      id:`tv-${show.id}-${episode.season_number}-${item.episode_number}`,
-      date:item.air_date, title:`${show.title} · S${episode.season_number}E${item.episode_number}`
-    }));
-    return exportReminders(events,Number(lead));
+    return episodes;
   }
 
-  async function exportReminders(entries, lead) {
-    if (!entries.length) throw new Error('No release dates');
-    const time = window.KGReleaseAlerts.releaseTime;
-    const trigger = lead >= 1440 ? `-P${lead/1440}D` : lead ? `-PT${lead}M` : 'PT0M';
-    const events = entries.flatMap(item => [
-      'BEGIN:VEVENT', `UID:${calendarFile(item.id)}@moven`, `DTSTAMP:${stamp()}`,
-      `DTSTART:${item.date.replace(/-/g,'')}T${time.replace(':','')}00`, `SUMMARY:${calendarFile(item.title)}`,
-      'BEGIN:VALARM', `TRIGGER:${trigger}`,
-      'ACTION:DISPLAY', `DESCRIPTION:${calendarFile(item.title)}`, 'END:VALARM', 'END:VEVENT'
-    ]);
-    const content = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moven//Series Calendar//EN','CALSCALE:GREGORIAN',
-      ...events,'END:VCALENDAR',''].join('\r\n');
+  async function exportCalendar(row, fullSeason, preference) {
+    const {show,episode} = row;
+    const episodes = await calendarEpisodes(row,fullSeason);
+
+    const alerts = window.KGReleaseAlerts;
+    const now = Date.now();
+
+    const events = episodes.map(item => {
+      const release = alerts.releaseMetadata({
+        date:item.air_date,
+        releaseMetadata:item.releaseMetadata
+      });
+
+      const resolved = alerts.reminderFor({
+        date:item.air_date,
+        releaseMetadata:item.releaseMetadata
+      },preference,now);
+
+      if (!resolved) return null;
+
+      return {
+        id:`tv-${show.id}-${item.season_number}-${item.episode_number}`,
+        date:item.air_date,
+        title:`${show.title} · S${item.season_number}E${item.episode_number}`,
+        at:resolved.at,
+        timeContract:2,
+        reminder:{...preference},
+        releaseMetadata:release
+      };
+    }).filter(Boolean);
+
+    return exportReminders(events);
+  }
+
+  function utcStamp(value) {
+    if (!Number.isSafeInteger(value)) {
+      throw new Error('Invalid reminder timestamp');
+    }
+
+    const date = new Date(value);
+
+    if (!Number.isFinite(date.getTime())) {
+      throw new Error('Invalid reminder timestamp');
+    }
+
+    return date.toISOString()
+      .replace(/[-:]/g,'')
+      .replace(/\.\d+/,'');
+  }
+
+  function foldCalendarLine(line) {
+    const encoder = new TextEncoder();
+    const lines = [];
+
+    let current = '';
+    let bytes = 0;
+
+    for (const char of line) {
+      const size = encoder.encode(char).length;
+
+      if (bytes + size > 75) {
+        lines.push(current);
+        current = ' ';
+        bytes = 1;
+      }
+
+      current += char;
+      bytes += size;
+    }
+
+    lines.push(current);
+
+    return lines.join('\r\n');
+  }
+
+  function buildReminderCalendar(entries,now=Date.now()) {
+    if (!Array.isArray(entries) || !entries.length) {
+      throw new Error('No future reminder time');
+    }
+
+    const unique = new Map();
+
+    for (const item of entries) {
+      if (
+        item.timeContract !== 2 ||
+        !Number.isSafeInteger(item.at) ||
+        !Number.isFinite(new Date(item.at).getTime()) ||
+        !item.id ||
+        !item.title
+      ) {
+        throw new Error('Explicit reminder time required');
+      }
+
+      if (item.at <= now) continue;
+
+      unique.set(item.id,item);
+    }
+
+    if (!unique.size) {
+      throw new Error('No future reminder time');
+    }
+
+    const events = [...unique.values()].flatMap(item => {
+      const exact =
+        item.reminder?.mode === 'exact-relative' &&
+        window.KGReminderOptions.hasExactTime(
+          item.releaseMetadata
+        ) &&
+        item.releaseMetadata.date === item.date;
+
+      const resolved = window.KGReminderTime.resolve(
+        exact ? item.releaseMetadata : {
+          date:item.date,precision:'date'
+        },
+        item.reminder,
+        now
+      );
+
+      if (!resolved || resolved.at !== item.at) {
+        throw new Error('Reminder timestamp mismatch');
+      }
+
+      const eventAt = exact
+        ? item.releaseMetadata.at
+        : item.at;
+
+      const trigger = exact && item.reminder.minutesBefore
+        ? `-PT${item.reminder.minutesBefore}M`
+        : 'PT0S';
+
+      const title = exact
+        ? item.title
+        : `${uiText('Напоминание о выходе')}: ${item.title}`;
+
+      const description = exact
+        ? item.title
+        : `${uiText('Дата выхода')}: ${item.date}`;
+
+      return [
+        'BEGIN:VEVENT',
+        `UID:${calendarFile(item.id)}@moven`,
+        `DTSTAMP:${utcStamp(now)}`,
+        `DTSTART:${utcStamp(eventAt)}`,
+        `SUMMARY:${calendarFile(title)}`,
+        `DESCRIPTION:${calendarFile(description)}`,
+        'BEGIN:VALARM',
+        `TRIGGER:${trigger}`,
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${calendarFile(title)}`,
+        'END:VALARM',
+        'END:VEVENT'
+      ];
+    });
+
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Moven//Series Calendar//EN',
+      'CALSCALE:GREGORIAN',
+      ...events,
+      'END:VCALENDAR',
+      ''
+    ].map(foldCalendarLine).join('\r\n');
+  }
+
+  async function exportReminders(entries) {
+    const content = buildReminderCalendar(entries);
+
     if (window.Capacitor?.getPlatform() === 'android') {
-      await window.Capacitor.Plugins.CalendarExport.share({content});
+      await window.Capacitor.Plugins.CalendarExport.share({
+        content
+      });
       return;
     }
-    const url = URL.createObjectURL(new Blob([content], {type:'text/calendar;charset=utf-8'}));
+
+    const url = URL.createObjectURL(
+      new Blob([content],{
+        type:'text/calendar;charset=utf-8'
+      })
+    );
+
     const link = document.createElement('a');
-    link.href = url; link.download = 'Moven.ics'; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    link.href = url;
+    link.download = 'Moven.ics';
+    link.click();
+
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
-  function reminder(row, opener) {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'kg-cal kg-cal-reminder';
-    dialog.setAttribute('aria-labelledby','kg-cal-reminder-title');
-    dialog.innerHTML = `<form class="kg-cal-reminder-form">
-      <header class="kg-cal-header">${icon('calendar_month')}<h2 id="kg-cal-reminder-title">${label('Напомнить о релизе')}</h2>
-        <button type="button" data-cal-dismiss aria-label="${label('Закрыть')}">${icon('close')}</button></header>
-      <p><strong>${escape(row.show.title)}</strong><br>${label('Сезон {season} · Эпизод {episode}',{season:row.episode.season_number,episode:row.episode.episode_number})} · ${escape(dateLabel(row.episode.air_date))}</p>
-      <div class="kg-cal-reminder-scope">
-        <label><input type="radio" name="scope" value="episode" checked>${label('Только этот эпизод')}</label>
-        <label><input type="radio" name="scope" value="season">${label('Оставшиеся серии сезона')}</label>
-      </div>
-      <fieldset><legend>${label('Когда уведомить')}</legend>
-        <label><input type="radio" name="lead" value="15" checked>${label('За 15 минут')}</label>
-        <label><input type="radio" name="lead" value="0">${label('{time} по времени телефона',{time:window.KGReleaseAlerts.releaseTime})}</label>
-      </fieldset>
-      <p class="kg-cal-status" role="status"></p>
-      <button class="kg-cal-collapse" type="submit">${icon('calendar_month')}${label('Добавить в календарь')}</button>
-    </form>`;
-    document.body.append(dialog);
-    dialog.querySelector('[data-cal-dismiss]').onclick = () => dialog.close();
-    dialog.addEventListener('close', () => { dialog.remove(); if (opener.isConnected) opener.focus(); }, {once:true});
-    dialog.querySelector('form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const form = new FormData(event.target);
-      const submit = dialog.querySelector('[type="submit"]');
-      submit.disabled = true;
-      dialog.querySelector('[role="status"]').textContent = '';
-      try {
-        await exportCalendar(row,form.get('scope') === 'season',form.get('lead'));
-        dialog.close();
-      } catch {
-        dialog.querySelector('[role="status"]').textContent = uiText('Не удалось экспортировать напоминание.');
-        submit.disabled = false;
+  function reminder(row, opener, initial={}) {
+    const messageHost=opener?.closest('dialog[open]');
+    const follow = window.KGReleaseFollow, alerts = window.KGReleaseAlerts;
+    const optionEngine = window.KGReminderOptions;
+    const timeEngine = window.KGReminderTime;
+
+    if (!optionEngine || !timeEngine) {
+      throw new Error('Reminder engine unavailable');
+    }
+
+    const savedState = follow.calendarReminderState(
+      row.show,row.episode
+    );
+
+    const savedPreference =
+      initial.reminder || savedState.reminder || null;
+
+    let selectedOption = savedPreference?.mode === 'date-relative'
+      ? (savedPreference.daysBefore === 1
+        ? 'previous-day' : 'release-day')
+      : savedPreference?.mode === 'exact-relative'
+        ? ({
+          0:'at-release',
+          15:'before-15',
+          60:'before-60',
+          1440:'before-day'
+        })[savedPreference.minutesBefore] || ''
+        : '';
+
+    let selectedTime =
+      savedPreference?.mode === 'date-relative'
+        ? savedPreference.time || ''
+        : '';
+
+    const releaseFor = episode =>
+      alerts.releaseMetadata({
+        date:episode.air_date,
+        releaseMetadata:episode.releaseMetadata
+      });
+
+    const currentEpisodes = () =>
+      scope === 'season'
+        ? seasonEpisodes || []
+        : [row.episode];
+
+    const currentReleases = () =>
+      currentEpisodes().map(releaseFor);
+
+    const dynamicOptions = () => {
+      const releases=currentReleases();
+      const choices=optionEngine.optionsFor(releases);
+
+      // Preserve an explicitly chosen calendar-clock preference
+      // when exact premiere metadata becomes available later.
+      if (
+        choices.some(o=>o.mode==='exact-relative') &&
+        ['release-day','previous-day'].includes(selectedOption)
+      ) {
+        return [
+          ...choices,
+          ...optionEngine.optionsFor(
+            releases.map(r=>({date:r.date,precision:'date'}))
+          )
+        ];
       }
-    });
+
+      return choices;
+    };
+
+    const preferenceForOption = id => {
+      const option=dynamicOptions().find(o=>o.id===id);
+      if(!option)return null;
+
+      if(option.mode==='exact-relative') {
+        return {
+          mode:option.mode,
+          minutesBefore:option.minutesBefore
+        };
+      }
+
+      if(!timeEngine.parseTime(selectedTime))return null;
+
+      return {
+        mode:option.mode,
+        daysBefore:option.daysBefore,
+        time:selectedTime
+      };
+    };
+    const elapsed = 'Время напоминания уже прошло. Выберите другое время или будущий релиз.';
+    const dialog = document.createElement('dialog');
+    let busy = false, scope = initial.scope || 'episode',
+      seasonEpisodes = initial.seasonEpisodes || null, loadToken = 0;
+    let confirmationPanel = null;
+    const reminderIcons = {
+      timer:"M9 2h6m-3 5v5l3 2M19 5l2 2M21 13a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+      schedule:"M12 7v5l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+      bolt:"M13 2 4 14h7l-1 8 10-13h-7z",
+      event:"M7 3v4m10-4v4M3 9h18M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Zm3 10 3 3 5-5",
+      calendar_month:"M7 3v4m10-4v4M3 9h18M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Zm2 9h2m4 0h2m-8 3h2m4 0h2",
+      notifications_active:"M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10Zm-8 13h4M3 4 1 8m20-4 2 4",
+      notifications_off:"M3 3l18 18M6 8c0 7-3 8-3 10h14m-7 3h4M10 2a6 6 0 0 1 8 6c0 3 1 5 2 7",
+      close:"m6 6 12 12M18 6 6 18",
+      check:"m5 12 4 4L19 6",
+      check_circle:"m7 12 3 3 7-7M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+      tune:"M3 6h7m4 0h7M3 12h13m4 0h1M3 18h3m4 0h11M10 3v6m6 0v6M6 15v6",
+      movie:"M3 4h18v16H3zM3 9h18M8 4l3 5m4-5 3 5"
+    };
+
+    const symbol = name => {
+      const path=reminderIcons[name];
+      if(!path) throw new Error("Unknown reminder icon: "+name);
+      return `<span class="kg-rm-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span>`;
+    };
+    const reminderDateFor = (episode,preference) => {
+      const result=timeEngine.resolve(
+        releaseFor(episode),preference
+      );
+
+      return result ? new Date(result.at) : null;
+    };
+    const dateText = date => date ? new Intl.DateTimeFormat(interfaceLanguage,{
+      day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+    }).format(date) : '—';
+    const meta = episode => {
+      const release=releaseFor(episode);
+      const schedule=release.precision==='exact'
+        ? dateText(new Date(release.at))
+        : dateLabel(episode.air_date);
+
+      return `${label('Сезон {season} · Эпизод {episode}',{
+        season:episode.season_number,
+        episode:episode.episode_number
+      })} · ${escape(schedule)}`;
+    };
+    const posterPath = row.show.poster_path || row.show.posterPath || '';
+    const poster = /^\/[\w.-]+$/.test(posterPath)
+      ? `<img class="kg-rm-poster" src="https://image.tmdb.org/t/p/w185${escape(posterPath)}" alt="">`
+      : `<span class="kg-rm-poster kg-rm-placeholder">${symbol('movie')}</span>`;
+    const title = escape(row.show.title || row.show.name || '');
+    const status = () => dialog.querySelector('[role="status"]');
+    const say = message => { if(status())status().textContent=uiText(message); };
+    const setBusy = value => {
+      busy=value;
+      for(const b of dialog.querySelectorAll('button:not([data-cal-dismiss])')) b.disabled=value;
+      if(!value) updateOptions();
+    };
+    const nextFor = preference => currentEpisodes()
+      .map(episode=>({
+        episode,
+        date:reminderDateFor(episode,preference)
+      }))
+      .filter(x=>x.date && +x.date>Date.now())
+      .sort((a,b)=>a.date-b.date)[0];
+
+    function updateOptions() {
+      const form=dialog.querySelector('form');
+      if(!form || busy)return;
+
+      alerts.attachPermissionPanel(form,true);
+
+      const loading=scope==='season' && seasonEpisodes===null;
+
+      const options=dynamicOptions();
+      const grid=form.querySelector('.kg-rm-grid');
+
+      if(!options.some(o=>o.id===selectedOption)) {
+        selectedOption='';
+      }
+
+      grid.innerHTML=options.map(option=>{
+        const preference=preferenceForOption(option.id);
+        const next=nextFor(preference);
+
+        const disabled=loading ||
+          (option.mode==='exact-relative' && !next);
+
+        const preview=next
+          ? dateText(next.date)
+          : option.requiresTime
+            ? ''
+            : uiText('Время прошло');
+
+        return `<label class="kg-rm-option">
+          <input type="radio" name="reminder-option"
+            value="${option.id}"
+            aria-label="${label(option.label)}"
+            ${selectedOption===option.id?'checked':''}
+            ${disabled?'disabled':''}>
+          ${symbol(option.icon)}
+          <span>
+            <strong>${label(option.label)}</strong>
+            ${preview?`<small>${escape(preview)}</small>`:''}
+          </span>
+        </label>`;
+      }).join('');
+
+      const needsClock=options.some(
+        option=>option.id===selectedOption && option.requiresTime
+      );
+
+      form.querySelector('[data-rm-clock]').hidden=!needsClock;
+
+      const preference=preferenceForOption(selectedOption);
+      const next=nextFor(preference);
+
+      form.querySelector('[type="submit"]').disabled=
+        loading || !next;
+
+      form.querySelector('[data-cal-export]').disabled=
+        loading || !next;
+
+      form.querySelector('[data-cal-disable]').disabled=
+        !follow.calendarReminderState(row.show,row.episode).active;
+
+      if(loading) {
+        say('Загружаем…');
+      } else if(!selectedOption || (needsClock && !selectedTime)) {
+        say('');
+      } else if(!next) {
+        say(elapsed);
+      } else {
+        say('');
+      }
+    }
+
+    function showSavedReminder(episodes,preference,count) {
+      const actual=episodes.map(episode=>({
+        episode,date:reminderDateFor(episode,preference)
+      })).filter(x=>x.date && +x.date>Date.now())
+        .sort((a,b)=>a.date-b.date)[0];
+
+      if(!actual){dialog.close();return;}
+
+      const host=messageHost?.isConnected && messageHost.open
+        ? messageHost : document.body;
+
+      const panel=document.createElement('div');
+      panel.className='kg-rm-design kg-rm-confirm-overlay';
+      confirmationPanel=panel;
+
+      panel.innerHTML=`<div class="kg-rm-confirm" role="dialog" aria-modal="true" aria-label="${label('Напоминание установлено')}">
+        <div class="kg-rm-success-icon">${symbol('notifications_active')}<i>${symbol('check')}</i></div>
+        <h2>${label('Напоминание установлено')}</h2>
+        <p>${label('Время напоминания')} · ${escape(dateText(actual.date))}</p>
+        <div class="kg-rm-summary">${poster}<div><strong>${title}</strong>
+          <small>${meta(actual.episode)}</small>
+          <span>${symbol('schedule')}${escape(dateText(actual.date))}</span>
+          ${count>1?`<small>${label('Серий: {count}',{count})}</small>`:''}</div></div>
+        <button type="button" class="kg-rm-primary" data-rm-done>${symbol('check_circle')}${label('Готово')}</button>
+        <button type="button" class="kg-rm-secondary" data-rm-edit>${symbol('tune')}${label('Изменить время')}</button>
+      </div>`;
+
+      const siblings=[...host.children].filter(e=>e!==dialog);
+      const oldInert=siblings.map(e=>e.inert);
+
+      host.append(panel);
+      siblings.forEach(e=>{e.inert=true;});
+
+      const done=panel.querySelector('[data-rm-done]');
+      const edit=panel.querySelector('[data-rm-edit]');
+
+      function closePanel(restoreFocus=true) {
+        if(!panel.isConnected)return;
+
+        panel.remove();
+        siblings.forEach((e,i)=>{e.inert=oldInert[i];});
+
+        host.removeEventListener('cancel',cancelPanel);
+        host.removeEventListener('close',hostClosed);
+
+        if(restoreFocus && opener?.isConnected)opener.focus();
+      }
+
+      function cancelPanel(event) {
+        event.preventDefault();
+        closePanel();
+      }
+
+      function hostClosed(){closePanel(false);}
+
+      host.addEventListener('cancel',cancelPanel);
+      host.addEventListener('close',hostClosed);
+
+      done.onclick=()=>closePanel();
+
+      edit.onclick=()=>{
+        closePanel(false);
+        reminder(row,opener?.isConnected?opener:host,{
+          scope,seasonEpisodes,reminder:preference
+        });
+      };
+
+      panel.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){
+          event.preventDefault();
+          event.stopPropagation();
+          closePanel();
+        }
+        if(event.key==='Tab'){
+          if(event.shiftKey && document.activeElement===done){
+            event.preventDefault();edit.focus();
+          } else if(!event.shiftKey && document.activeElement===edit){
+            event.preventDefault();done.focus();
+          }
+        }
+      });
+
+      dialog.close();
+      done.focus();
+    }
+    function renderSetup() {
+      busy=false;
+      dialog.className='kg-cal kg-cal-reminder kg-rm-design';
+      dialog.setAttribute('aria-label',uiText('Напомнить о релизе'));
+      dialog.innerHTML=`<form class="kg-cal-reminder-form kg-rm-form">
+        <div class="kg-rm-handle" aria-hidden="true"></div>
+        <header class="kg-rm-header">${poster}<div class="kg-rm-heading">
+          <h2>${symbol('notifications_active')}${label('Напоминание о выходе')}</h2>
+          <strong>${title}</strong><p class="kg-rm-meta">${meta(row.episode)}</p>
+          ${releaseFor(row.episode).precision==='exact'?'':`<small>${label('Точное время выхода неизвестно')}</small>`}
+        </div><button type="button" data-cal-dismiss aria-label="${label('Закрыть')}">${symbol('close')}</button></header>
+        <div class="kg-cal-reminder-scope kg-rm-scope">
+          <label><input type="radio" name="scope" value="episode" ${scope==='episode'?'checked':''}><span>${label('Только этот эпизод')}</span></label>
+          <label><input type="radio" name="scope" value="season" ${scope==='season'?'checked':''}><span>${label('Оставшиеся серии сезона')}</span></label>
+        </div>
+        <fieldset class="kg-rm-times">
+          <legend>${label('Когда прислать уведомление')}</legend>
+          <div class="kg-rm-grid"></div>
+        </fieldset>
+        <label data-rm-clock hidden>
+          <span>${label('Время напоминания')}</span>
+          <input type="time" name="reminder-clock"
+            step="60" value="${escape(selectedTime)}"
+            aria-label="${label('Время напоминания')}">
+        </label>
+        <p class="kg-cal-status" role="status" aria-live="polite"></p>
+        <button class="kg-rm-primary" type="submit">${symbol('notifications_active')}${label('Сохранить напоминание')}</button>
+        <button class="kg-rm-secondary" type="button" data-cal-disable>${symbol('notifications_off')}${label('Отключить напоминание')}</button>
+        <button class="kg-rm-secondary" type="button" data-cal-export>${symbol('calendar_month')}${label('Экспортировать напоминание')}</button>
+      </form>`;
+      const form=dialog.querySelector('form');
+      dialog.querySelector('[data-cal-dismiss]').onclick=()=>dialog.close();
+      form.addEventListener('change',async event=>{
+        say('');
+
+        if(event.target.name==='reminder-option') {
+          selectedOption=event.target.value;
+        }
+
+        if(event.target.name==='reminder-clock') {
+          selectedTime=event.target.value;
+        }
+
+        if(event.target.name==='scope') {
+          scope=event.target.value;
+          const token=++loadToken;
+          if(scope==='season' && !seasonEpisodes) {
+            updateOptions();
+            try {
+              const episodes=await calendarEpisodes(row,true);
+              if(token!==loadToken || !dialog.open)return;
+              seasonEpisodes=episodes;
+            } catch {
+              if(token!==loadToken || !dialog.open)return;
+              scope='episode';form.elements.scope.value=scope;
+              say('Не удалось сохранить подписку');
+            }
+          }
+          // Rebuild options for the newly selected episode scope.
+        }
+        updateOptions();
+      });
+      async function complete(exportOnly) {
+        if(busy)return;
+        const preference=preferenceForOption(selectedOption);
+        if(!preference || !nextFor(preference)){
+          updateOptions();return;
+        }
+
+        const fullSeason=scope==='season';
+        say('');setBusy(true);
+        try {
+          if(exportOnly) {
+            await exportCalendar(row,fullSeason,preference);
+            if(dialog.open)dialog.close();
+            return;
+          }
+
+          const episodes=await calendarEpisodes(row,fullSeason);
+          const result=await follow.applyCalendarReminders(
+            row.show,episodes,preference,fullSeason
+          );
+          if(!dialog.open)return;
+          if(result.notificationsDisabled) {
+            dialog.close();follow.message('Настройки сохранены. Разрешите уведомления в Android.',opener);
+          } else if(!alerts.native()) {
+            dialog.close();follow.message('Настройки отслеживания сохранены',opener);
+          } else showSavedReminder(
+            episodes,preference,result.count
+          );
+        } catch(error) {
+          if(!dialog.open)return;
+          say(exportOnly?'Не удалось экспортировать напоминание.':error?.message==='No future reminder time'?elapsed:'Не удалось сохранить подписку');
+          setBusy(false);
+        }
+      }
+      form.addEventListener('submit',event=>{event.preventDefault();complete(false);});
+      form.querySelector('[data-cal-export]').onclick=()=>complete(true);
+      form.querySelector('[data-cal-disable]').onclick=async()=>{
+        if(busy)return;
+        say('');setBusy(true);
+        try {
+          const result=await follow.disableCalendarReminder(row.show,row.episode);
+          if(!dialog.open)return;
+          dialog.close();follow.message(result.notificationsDisabled
+            ? 'Напоминание отключено в MOVEN. Отмена уведомления Android не подтверждена.' : 'Напоминание отключено',opener);
+        } catch {if(dialog.open){say('Не удалось сохранить подписку');setBusy(false);}}
+      };
+      updateOptions();
+    }
+    dialog.addEventListener('close',()=>{++loadToken;dialog.remove();if(!confirmationPanel?.isConnected && opener?.isConnected)opener.focus();},{once:true});
+    document.body.append(dialog);
+    renderSetup();
     dialog.showModal();
   }
 
@@ -317,5 +868,5 @@
     details.clear(); seasons.clear();
     load();
   }
-  window.KGSeriesCalendar = {mount, show, releases, reminder, exportReminders, hide:() => { generation++; }};
+  window.KGSeriesCalendar = {mount, show, releases, reminder, exportReminders, buildReminderCalendar, hide:() => { generation++; }};
 })();

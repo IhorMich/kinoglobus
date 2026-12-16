@@ -50,6 +50,9 @@ test("FT-01.04 country filter selection and reset", async ({
     const clear = page.locator("#country-filter-clear");
 
     async function openFilter() {
+        if (await page.locator("#explore-filters:not([open])").count()) {
+            await page.locator("#explore-filter-toggle").click();
+        }
         if (!(await search.isVisible())) {
             await button.click();
         }
@@ -94,6 +97,8 @@ test("FT-01.04 country filter selection and reset", async ({
         await clear.click();
     }
 
+    await expect(button).toBeHidden();
+    await page.locator("#explore-filter-toggle").click();
     await expect(button).toBeVisible();
 
     const initialSummary = (

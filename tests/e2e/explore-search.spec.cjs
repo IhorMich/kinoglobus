@@ -248,6 +248,7 @@ async ({page,context}) => {
 
         pass("12 unique safe movie fixtures");
 
+        await page.locator("#explore-filter-toggle").click();
         {
 const diagnosticFilter =
             page.locator("#country-filter-button");
@@ -484,5 +485,112 @@ const diagnosticFilter =
                 })).catch(() => null)
             )
         );
+    }
+});
+
+test("Explore scans only the selected countries before showing a movie",
+async ({page,context}) => {
+    test.setTimeout(60000);
+
+    const requestedCountries = [];
+    let releaseDiscover;
+    const discoverGate = new Promise(resolve => { releaseDiscover = resolve; });
+
+    await installHttpMock(context);
+    await page.route("https://api.themoviedb.org/3/**", async route => {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/3/discover/movie" &&
+            url.searchParams.get("primary_release_date.gte") === "2020-01-01") {
+            const country = url.searchParams.get("with_origin_country");
+            requestedCountries.push(country);
+            await discoverGate;
+            const results = country === "IT" ? movies : [];
+            await route.fulfill({json:{
+                page:1,
+                total_pages:results.length ? 1 : 0,
+                total_results:results.length,
+                results
+            }});
+            return;
+        }
+
+        const film = movies.find(item => url.pathname === `/3/movie/${item.id}`);
+        if (film) {
+            await route.fulfill({json:film});
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.addInitScript(origin => {
+        if (location.origin === origin) {
+            localStorage.setItem("tmdbKey", JSON.stringify("moven-test-key"));
+            localStorage.setItem("year", JSON.stringify("2020"));
+        }
+    }, LOCAL_ORIGIN);
+
+    try {
+        await page.goto("/", {waitUntil:"domcontentloaded"});
+        await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout:15000});
+        await page.evaluate(() => {
+            const globe = window.MovenGlobe;
+            window.__countrySearchTrace = { scans:0, beacons:[], flags:[], winners:[] };
+            const trace = window.__countrySearchTrace;
+            const beginScan = globe.beginScan;
+            const flashBeacon = globe.flashBeacon;
+            const celebrate = globe.triggerWinnerCelebration;
+            globe.beginScan = function (...args) {
+                trace.scans++;
+                return beginScan.apply(this,args);
+            };
+            globe.flashBeacon = function (country) {
+                trace.beacons.push(country.id);
+                const flag = document.querySelector("#hero-country-flag img");
+                if (flag?.checkVisibility({checkVisibilityCSS:true})) {
+                    trace.flags.push(flag.dataset.flagCode);
+                }
+                return flashBeacon.call(this,country);
+            };
+            globe.triggerWinnerCelebration = function (country) {
+                trace.winners.push(country.id);
+                return celebrate.call(this,country);
+            };
+        });
+
+        await page.locator("#explore-filter-toggle").click();
+        const filter = page.locator("#country-filter-button");
+        await filter.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
+        await filter.click();
+        for (const country of ["IT","FR"]) {
+            const chip = page.locator(`#country-filter-chips [data-country-code="${country}"]`);
+            await chip.click();
+            await expect(chip).toHaveAttribute("aria-pressed","true");
+        }
+
+        const button = page.locator("#btn-spin-roulette");
+        const trace = () => page.evaluate(() => window.__countrySearchTrace);
+        await button.click();
+        await expect.poll(() => [...new Set(requestedCountries)].sort()).toEqual(["FR","IT"]);
+        await expect(button).toContainText("Ищем страну");
+        await expect(page.locator("#film-details")).toBeHidden();
+        await expect.poll(async () => [...new Set((await trace()).beacons)].sort()).toEqual(["FR","IT"]);
+        expect((await trace()).scans).toBe(1);
+        await expect.poll(async () => [...new Set((await trace()).flags)].sort()).toEqual(["FR","IT"]);
+
+        releaseDiscover();
+
+        await expect.poll(async () => (await trace()).winners, {timeout:20000}).toEqual(["IT"]);
+        const winnerFlag = page.locator('#hero-country-flag img[data-flag-code="IT"]');
+        await expect(winnerFlag).toBeVisible();
+        await expect(winnerFlag).toBeInViewport({ratio:0.9});
+        expect(await winnerFlag.evaluate(image => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(0);
+        await expect(page.locator("#title")).toContainText("FT0106 Italy Film", {timeout:25000});
+        await expect(button).toBeEnabled();
+        const completed = await trace();
+        expect([...new Set(completed.beacons)].sort()).toEqual(["FR","IT"]);
+        expect(completed.winners).toEqual(["IT"]);
+        expect([...new Set(requestedCountries)].sort()).toEqual(["FR","IT"]);
+    } finally {
+        releaseDiscover();
     }
 });

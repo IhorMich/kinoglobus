@@ -198,6 +198,12 @@ test("FT-10.02 Age-restricted trailers and clips are excluded", async ({page, co
         {...MAIN, key: `ft0502-restricted-trailer-${index}`, name: `${label} trailer`},
         video(`${label} clip`, `ft0502-restricted-clip-${index}`)
     ]);
+    restricted.push(
+        {...MAIN, key: "ft1002-classified-trailer", adult: true},
+        video("Фрагмент фильма", "ft1002-classified-clip", {adult: true}),
+        {...MAIN, key: "ft1002-marked-trailer", name: "Red‑band trailer"},
+        video("Без   цензуры", "ft1002-marked-clip")
+    );
     const allowedClip = video("Кинофестиваль 2018", "ft0502-festival");
     const ui = await setup({page, context}, () => success(...restricted, MAIN, allowedClip));
 

@@ -312,6 +312,7 @@ async ({page,context}) => {
 
         pass("Correct media mode");
 
+        await page.locator("#explore-filter-toggle").click();
         const country = page.locator(
             "#country-filter-button"
         );

@@ -15,17 +15,17 @@
 .kg-mc-header button, .kg-mc-grid-head button { color: rgb(var(--kg-on-surface)); }
 .kg-mc-header button:active, .kg-mc-grid-head button:active { background: rgb(var(--kg-primary-container) / .22); }
 .kg-mc-header svg, .kg-mc-grid-head svg { pointer-events: none; }
-.kg-mc-header + main {
+.kg-mc-header + main, #kg-subscriptions > main {
   display: grid; align-content: start; gap: 12px; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
   width: min(100%, 680px); margin-inline: auto; padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 #kg-personal-calendar h2 { margin: 0; font: 600 16px/1.25 var(--kg-font-heading); }
 .kg-mc-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--mc-panel); }
-#kg-personal-calendar .kg-mc-switch button {
+:is(#kg-personal-calendar,#kg-subscriptions) .kg-mc-switch button {
   display: flex; justify-content: center; gap: 5px; width: 100%; min-height: 44px; height: auto; padding: 6px 8px;
   border-radius: 11px; background: transparent; color: var(--mc-muted); font-weight: 600; line-height: 1.2;
 }
-#kg-personal-calendar .kg-mc-switch [aria-pressed=true] { background: var(--mc-raised); color: rgb(var(--kg-primary)); }
+:is(#kg-personal-calendar,#kg-subscriptions) .kg-mc-switch [aria-pressed=true] { background: var(--mc-raised); color: rgb(var(--kg-primary)); }
 .kg-mc-switch small { padding: 2px 5px; border-radius: 6px; background: rgb(var(--kg-primary) / .13); }
 .kg-mc-grid-panel { padding: 10px; border-radius: 16px; background: var(--mc-panel); }
 .kg-mc-grid-head { display: flex; align-items: center; gap: 7px; min-height: 36px; margin-bottom: 4px; }
@@ -35,23 +35,16 @@
 #kg-personal-calendar .kg-mc-grid-head button { width: 34px; height: 34px; border-radius: 9px; }
 .kg-mc-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; align-items: stretch; }
 .kg-mc-weekday { padding: 3px 0; color: var(--mc-muted); text-align: center; text-transform: uppercase; font-size: 10px; font-weight: 600; }
-#kg-personal-calendar .kg-mc-grid button {
-  display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; height: 42px; min-width: 0;
-  border: 1px solid transparent; border-radius: 9px; background: rgb(var(--kg-surface-container-lowest) / .55);
-  color: rgb(var(--kg-on-surface)); font: 600 14px/1 var(--kg-font-interface);
-}
 #kg-personal-calendar .kg-mc-grid .is-other-month { color: var(--mc-muted); opacity: .56; }
-#kg-personal-calendar .kg-mc-grid [aria-current=date] { color: rgb(var(--kg-primary)); }
-#kg-personal-calendar .kg-mc-grid [aria-pressed=true] {
-  border-color: rgb(var(--kg-primary)); background: var(--mc-raised); color: rgb(var(--kg-primary)); opacity: 1;
-}
 .kg-mc-dots { height: 5px; display: flex; gap: 4px; }
 .kg-mc-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgb(var(--kg-primary)); }
 .kg-mc-dots i.is-movie { background: rgb(var(--kg-accent-warm)); }
 #kg-personal-calendar .kg-mc-expand {
-  display: flex; justify-content: center; gap: 4px; width: max-content; max-width: 100%; min-height: 40px; height: auto;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  width: max-content; max-width: 100%; min-height: 36px; height: auto;
   margin: 4px auto 0; padding: 5px 10px; border-radius: 999px; background: transparent; color: rgb(var(--kg-primary)); font-weight: 600;
 }
+#kg-personal-calendar .kg-mc-expand svg { width: 16px; height: 16px; flex: none; }
 .kg-mc-chips { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-inline: contain; padding: 2px; }
 #kg-personal-calendar .kg-mc-chips button {
   display: flex; flex: none; width: auto; height: 35px; padding: 0 12px;
@@ -112,26 +105,26 @@
   color: rgb(var(--kg-primary));
 }
 
-#kg-personal-calendar .kg-mc-header + main {
+#kg-personal-calendar .kg-mc-header + main, #kg-subscriptions > main {
   padding-inline: 20px;
   box-sizing: border-box;
   gap: 14px;
 }
 
-#kg-personal-calendar .kg-mc-switch {
+:is(#kg-personal-calendar,#kg-subscriptions) .kg-mc-switch {
   padding: 0;
   gap: 6px;
   background: transparent;
 }
 
-#kg-personal-calendar .kg-mc-switch button {
+:is(#kg-personal-calendar,#kg-subscriptions) .kg-mc-switch button {
   min-height: 44px;
   border-radius: 8px;
   background: var(--mc-panel);
   font-size: 13px;
 }
 
-#kg-personal-calendar .kg-mc-switch [aria-pressed=true] {
+:is(#kg-personal-calendar,#kg-subscriptions) .kg-mc-switch [aria-pressed=true] {
   background: rgb(var(--kg-primary) / .12);
   color: rgb(var(--kg-primary));
   box-shadow: inset 0 0 0 1px rgb(var(--kg-primary) / .35);
@@ -146,9 +139,6 @@
   margin-bottom: 8px;
 }
 
-#kg-personal-calendar .kg-mc-grid-head h2 {
-  font-size: 18px;
-}
 
 #kg-personal-calendar .kg-mc-grid-head > span {
   font-size: 12px;
@@ -171,17 +161,7 @@
   padding-block: 5px;
 }
 
-#kg-personal-calendar .kg-mc-grid button {
-  height: 40px;
-  border-radius: 7px;
-  font-size: 14px;
-}
 
-#kg-personal-calendar .kg-mc-grid [aria-pressed=true] {
-  background: rgb(var(--kg-primary) / .15);
-  border-color: rgb(var(--kg-primary) / .65);
-  color: rgb(var(--kg-primary));
-}
 
 #kg-personal-calendar .kg-mc-expand {
   font-size: 13px;
@@ -235,7 +215,7 @@
 
 @media (max-width: 360px) {
   #kg-personal-calendar > .kg-mc-header,
-  #kg-personal-calendar .kg-mc-header + main {
+  #kg-personal-calendar .kg-mc-header + main, #kg-subscriptions > main {
     padding-inline: 14px;
   }
 
@@ -247,4 +227,176 @@
 /* Hide calendar header icon */
 #kg-personal-calendar .kg-mc-header [data-mc-today] {
   display: none !important;
+}
+
+
+/* FT-12.06: independent reminder action on compact cards. */
+#kg-personal-calendar .kg-mc-reminder-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px 8px;
+}
+#kg-personal-calendar .kg-mc-reminder-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 36px;
+  height: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: rgb(var(--kg-primary));
+}
+
+
+/* FT-12.06: icon-only active reminder button. */
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder] {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px !important;
+  min-width: 44px;
+  max-width: 44px;
+  height: 44px !important;
+  min-height: 44px;
+  max-height: 44px;
+  padding: 0 !important;
+  gap: 0;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="false"] {
+  background: rgb(var(--kg-surface-container-high)) !important;
+  color: rgb(var(--kg-on-surface-variant)) !important;
+  border: 1px solid rgb(var(--kg-outline-variant)) !important;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="true"] {
+  background: rgb(var(--kg-primary-container)) !important;
+  color: rgb(var(--kg-on-primary-fixed)) !important;
+  border: 1px solid transparent !important;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder] svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="true"] svg {
+  stroke-width: 2.5;
+}
+
+
+/* FT-12.06: transparent reminder icon. */
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="false"] {
+  background: transparent !important;
+  color: rgb(var(--kg-on-surface-variant)) !important;
+  border: 0 !important;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="true"] {
+  background: transparent !important;
+  color: rgb(var(--kg-primary-container)) !important;
+  border: 0 !important;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder] svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+#kg-personal-calendar .kg-mc-release button[data-mc-reminder][aria-pressed="true"] svg {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+#kg-subscriptions {
+  --mc-panel: rgb(var(--kg-surface-panel));
+  --mc-muted: rgb(var(--kg-on-surface-variant));
+  font: 14px/1.4 var(--kg-font-interface);
+  overflow: hidden;
+}
+#kg-subscriptions[open] { display: flex; flex-direction: column; }
+#kg-subscriptions > .kg-ep-header { flex: none; }
+#kg-subscriptions .kg-ep-header h1:focus { outline: none; }
+#kg-subscriptions > .kg-subscription-types {
+  flex: none;
+  width: min(100%, 680px);
+  margin-inline: auto;
+  padding-inline: var(--kg-page-padding);
+}
+
+.kg-subscription-card {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--mc-panel);
+}
+.kg-subscription-card-body {
+  display: grid;
+  grid-template-columns: 56px minmax(0,1fr) 44px;
+  align-items: center;
+  gap: 12px;
+}
+.kg-subscription-poster {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(var(--kg-surface-container-high));
+  color: var(--mc-muted);
+}
+.kg-subscription-poster img { width: 100%; height: 100%; object-fit: cover; }
+.kg-subscription-poster svg, .kg-subscription-settings svg { width: 20px; height: 20px; }
+.kg-subscription-copy { overflow-wrap: anywhere; }
+.kg-subscription-copy h2 { margin: 0; font: 600 16px/1.25 var(--kg-font-interface); }
+.kg-subscription-copy p { margin: 4px 0 0; color: var(--mc-muted); font-size: 13px; }
+.kg-subscription-copy .kg-subscription-reminder {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: rgb(var(--kg-primary));
+  font-size: 12px;
+}
+.kg-subscription-reminder svg { flex: 0 0 14px; height: 14px; align-self: center; }
+.kg-subscription-copy .kg-subscription-status { font-size: 12px; }
+#kg-subscriptions .kg-subscription-settings {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(var(--kg-surface-container-high));
+  color: rgb(var(--kg-primary));
+}
+#kg-subscriptions .kg-subscription-settings:is(:hover,[aria-expanded=true]) {
+  background: rgb(var(--kg-primary) / .16);
+}
+#kg-subscriptions button:focus-visible { outline: 2px solid rgb(var(--kg-primary)); outline-offset: 1px; }
+.kg-subscription-entries { display: grid; gap: 4px; padding-block-start: 8px; }
+#kg-subscriptions .kg-subscription-entries .kg-subscription-settings {
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 10px;
+  justify-items: start;
+  text-align: start;
 }

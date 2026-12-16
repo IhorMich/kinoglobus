@@ -60,9 +60,15 @@ test("FT-11.02 Globe geometry reads finish before layout-affecting writes", asyn
         await page.setViewportSize(viewport);
         await expect.poll(() => page.evaluate(() => {
             const root = document.getElementById("roulette-section");
-            const bottom = document.getElementById("btn-mode-surprise");
+            const actions = document.getElementById("globe-search-actions");
+            const filters = document.getElementById("explore-filter-fields");
+            const surprises = document.getElementById("surprise-levels-panel");
             const height = parseFloat(root.style.getPropertyValue("--kg-space-sky-height"));
-            const expected = Math.max(220, bottom.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 160);
+            const gap = parseFloat(getComputedStyle(actions).rowGap) || 0;
+            const optionsHeight = surprises.offsetHeight ? surprises.offsetHeight + gap : 0;
+            const filtersHeight = filters.parentElement.open ? filters.offsetHeight : 0;
+            const compactBottom = actions.getBoundingClientRect().bottom - filtersHeight - optionsHeight;
+            const expected = Math.max(220, compactBottom - root.getBoundingClientRect().top + 160);
             return Math.abs(height - expected);
         })).toBeLessThanOrEqual(1);
     }

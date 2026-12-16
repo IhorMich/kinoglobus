@@ -2475,6 +2475,7 @@ function homeCandidateAllowed(film,cc){
 }
 
 const homeEditorial={films:[],alternatives:new Map(),details:new Set(),directorData:new Map(),loadedKey:"",token:0,loading:false,pending:null,observer:null,scrollAnchorId:null};
+let homePaletteDate="";
 const homePosterWarmCache=new Set();
 const homeEditorialRoot=$("kg-home-editorial");
 const homeProductionCache=new Map();
@@ -2693,38 +2694,109 @@ function homePaletteFilms(films,featured,alternatives){
 function currentHomePalette(){
   const films=visibleHomeFilms();
   const featured=currentHomeFeatured();
-  return featured?homePaletteFilms(films,featured,homeEditorial.alternatives):[];
+  return featured?homePaletteFilms(films,featured,homeEditorial.alternatives):films;
 }
 function findHomeFilm(id){
-  return [currentHomeFeatured(),...visibleHomeFilms(),...homeEditorial.films,...currentHomePalette()]
-    .find(f=>f&&String(f.id)===String(id));
+  return [
+    currentHomeFeatured(),
+    homeCalendarDisplayedFilm,
+    ...visibleHomeFilms(),
+    ...homeEditorial.films,
+    ...currentHomePalette()
+  ].find(f=>f&&String(f.id)===String(id));
 }
 function homeFilmYear(f){return (f.release_date||"").slice(0,4);}
 function homeFeatureMarkup(f,d,expandedFilm=null){
-  const title=esc((f._movenEditorial?f.title:d?.title)||f.title||f.original_title||uiText("Фильм"));
+  const preferredLanguage=filmTextLanguage(f);
+  const displayTitle=(
+    d?.titleLang===preferredLanguage&&d?.title
+      ?d.title:f.title
+  )||f.original_title||uiText("Фильм");
+  const title=esc(displayTitle);
   const year=homeFilmYear(f);
   const rating=Number(f.vote_average)||0;
-  const synopsis=(!f._movenEditorial&&d?.overview)||filmSynopsis(f.overview)||uiText("Описание пока недоступно.");
-  const poster=filmPosterMarkup({...f, title:d?.title || f.title, localizedPoster:d?.localizedPoster});
+  const synopsis=(
+    d?.overviewLang===preferredLanguage&&d?.overview?.trim()
+      ?d.overview:f.overview
+  )||uiText("Описание пока недоступно.");
+  const poster=filmPosterMarkup({...f,title:displayTitle,localizedPoster:d?.localizedPoster});
   const isExpanded=expandedFilm&&String(expandedFilm.id)===String(f.id);
-  const label = `<p class="font-micro-caption text-micro-caption uppercase tracking-wider text-primary font-bold mb-2">${uiText("Выбор дня MOVEN")}</p>`;
-  if (isExpanded) return label + selectedFilmHtml(expandedFilm);
-  return `${label}
-<div class="relative flex gap-3.5 items-start">
-<div class="kg-day-poster relative shrink-0 rounded-lg overflow-hidden shadow-md bg-surface-container-lowest">${poster}<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary-container font-label-sm text-label-sm font-bold shadow">★ ${interfaceRatingFormat.format(rating)}</span></div>
-<div class="min-w-0 flex-1">
-<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold leading-snug">${title}</h3>
-${year?`<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${year}</p>`:""}
-<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mt-2 kg-clip3">${esc(synopsis)}</p>
-</div>
-<button type="button" data-home-act="open" data-id="${f.id}" aria-expanded="${Boolean(isExpanded)}" aria-label="${isExpanded?uiText("Свернуть карточку"):esc(uiText("Открыть фильм {title}", {title:d?.title||f.title||f.original_title||uiText("Фильм")}))}" class="absolute inset-0 z-[1] flex justify-end items-end rounded-lg cursor-pointer text-primary"><span class="material-symbols-outlined" aria-hidden="true">${isExpanded?"expand_less":"expand_more"}</span></button>
-</div>`;
+
+  const programme=`<p class="kg-moven-day-programme">${uiText("Выбор дня · Программа № {number}",{number:homeDayNumber()})}</p>`;
+
+  const label=`<div class="kg-moven-day-label"><span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span><span>${esc(uiText("Выбор дня MOVEN"))}</span></div>`;
+
+  if(isExpanded)return label+programme+selectedFilmHtml(expandedFilm);
+
+  const backdrop=f.backdrop_path||d?.backdrop_path;
+  const validBackdrop=/^\/[\w.-]+$/.test(backdrop||"");
+
+  const fallbackPoster=/^\/[\w.-]+$/.test(f.poster_path||"")
+    ? P(f.poster_path,"w780")
+    : "";
+
+  const artwork=validBackdrop
+    ? `<img src="${esc(P(backdrop,"w1280"))}" data-moven-fallback="${esc(fallbackPoster)}" alt="" decoding="async">`
+    : poster;
+
+  return `<div class="kg-moven-day-card">
+    <div class="kg-day-poster kg-moven-day-art" aria-hidden="true">${artwork}</div>
+    <div class="kg-moven-day-shade"></div>
+    <div class="kg-moven-day-copy">
+      ${label}
+      <h3>${title}</h3>
+      <div class="kg-moven-day-meta">
+        <span>★ ${interfaceRatingFormat.format(rating)}</span>
+        ${year?`<span>${esc(year)}</span>`:""}
+      </div>
+      <p class="kg-clip3 kg-moven-day-synopsis">${esc(synopsis)}</p>
+      <div class="kg-moven-day-actions">
+        <button type="button"
+          class="kg-moven-day-open"
+          data-home-act="open"
+          data-id="${f.id}"
+          aria-expanded="false"
+          aria-label="${esc(uiText("Открыть фильм {title}",{title:displayTitle}))}">
+          ${esc(uiText("Подробнее"))}
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        </button>
+        ${typeof kgBookmarkButton==="function"?kgBookmarkButton(f):""}
+      </div>
+      ${programme}
+    </div>
+  </div>`;
 }
 function renderHomeFeature(film,details,selected){
   const feature=$("kg-home-feature");
   const mounted = selected && feature.querySelector(`[data-selected-film="${selected.id}"]`);
   if(mounted){window.KGFilmCard.update(mounted,selected);return;}
   feature.innerHTML=homeFeatureMarkup(film,details,selected);
+
+  if(!selected){
+    for(const img of feature.querySelectorAll(".kg-moven-day-art img")){
+      const recover=()=>{
+        const fallback=img.dataset.movenFallback;
+
+        if(fallback){
+          delete img.dataset.movenFallback;
+          if(img.getAttribute("src")!==fallback){
+            img.src=fallback;
+            return;
+          }
+        }
+
+        img.dataset.movenImageFailed="true";
+      };
+
+      img.addEventListener("error",recover);
+
+      img.addEventListener("load",()=>{
+        delete img.dataset.movenImageFailed;
+      });
+
+      if(img.complete&&!img.naturalWidth)recover();
+    }
+  }
   if(selected)paintWatchedButtons(feature);
 }
 function closeHomeFeature(){
@@ -2758,47 +2830,59 @@ function warmHomePosters(films){
   if("requestIdleCallback" in window)window.requestIdleCallback(warm,{timeout:1400});
   else window.setTimeout(warm,650);
 }
-function renderHomeEditorial(){
-  if(!homeEditorialRoot)return;
-  const carousel=$("kg-home-europe");
-  const scrollLeft=carousel.scrollLeft,anchor=homeEditorial.scrollAnchorId&&carousel.querySelector(`[data-home-meta="${homeEditorial.scrollAnchorId}"]`),anchorTop=anchor?anchor.getBoundingClientRect().top:null;
-  if(!homeEditorial.films.length)return;
+let homeCalendarDisplayedFilm=null;
+let homeCalendarRenderedDate="";
+
+function refreshCalendarMovie(){
+  const feature=$("kg-home-feature");
+
+  if(!feature)return false;
+
+  const date=new Date().toISOString().slice(0,10);
   const featured=currentHomeFeatured();
 
-  if(!featured){
-    homeEditorial.observer?.disconnect();
-    renderHomeEditorialMessage("Нет непросмотренных фильмов.");
-    carousel.replaceChildren();
-    return;
+  // Preserve an already opened inline card.
+  // The new daily selection is shown after closing it.
+  if(
+    D.selected?._placement==="home" &&
+    feature.querySelector("[data-selected-film]")
+  ){
+    return false;
   }
 
-  homeEditorial.featureDetails=
-    homeEditorial.directorData.get(featured.id)||null;
-  const selected=D.selected&&D.selected._placement==="home"&&String(D.selected.id)===String(featured.id)?D.selected:null;
-  renderHomeFeature(featured,homeEditorial.featureDetails||null,selected);
-  const palette=currentHomePalette();
-  carousel.innerHTML=palette.map(homeFilmCard).join("");
-  warmHomePosters(palette);
-  carousel.scrollLeft=scrollLeft;
-  if(anchorTop!==null)requestAnimationFrame(()=>{
-    const restored=carousel.querySelector(`[data-home-meta="${homeEditorial.scrollAnchorId}"]`);
-    if(restored)window.scrollBy(0,restored.getBoundingClientRect().top-anchorTop);
-  });
-  homeEditorial.observer?.disconnect();
-  if("IntersectionObserver"in window){
-    [...carousel.querySelectorAll("[data-home-meta]")].slice(0,4).forEach(card=>loadHomeDirector(card.dataset.homeMeta));
-    homeEditorial.observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
-      if(!entry.isIntersecting)return;
-      const card=entry.target;homeEditorial.observer.unobserve(card);
-      loadHomeDirector(card.dataset.homeMeta);
-    }),{root:carousel,rootMargin:"80px"});
-    carousel.querySelectorAll("[data-home-meta]").forEach(card=>homeEditorial.observer.observe(card));
-  }else{
-    [...carousel.querySelectorAll("[data-home-meta]")].slice(0,4).forEach(card=>loadHomeDirector(card.dataset.homeMeta));
+  const changed=homeCalendarRenderedDate!==date;
+
+  if(!featured){
+    homeCalendarDisplayedFilm=null;
+    homeCalendarRenderedDate=date;
+
+    if(changed||!feature.querySelector('[role="status"]')){
+      feature.innerHTML=`<p class="kg-moven-day-label">${esc(uiText("Выбор дня MOVEN"))}</p><p role="status" class="font-body-sm text-body-sm text-text-muted mt-2">${esc(uiText("Выбор дня пока недоступен."))}</p>`;
+    }
+
+    return changed;
   }
-  if(!homeEditorial.details.has(featured.id)){
+
+  homeCalendarDisplayedFilm=featured;
+
+  if(
+    changed ||
+    !feature.querySelector('[data-home-act="open"]')
+  ){
+    homeCalendarRenderedDate=date;
+
+    homeEditorial.featureDetails=
+      homeEditorial.directorData.get(featured.id)||null;
+
+    renderHomeFeature(
+      featured,
+      homeEditorial.featureDetails,
+      null
+    );
+  }
+
+  if(apiKey&&!homeEditorial.details.has(featured.id)){
     homeEditorial.details.add(featured.id);
-    trailerFor(featured).catch(()=>{});
     filmDetails(featured.id).then(d=>{
       homeEditorial.directorData.set(featured.id,d);
       if(currentHomeFeatured()?.id!==featured.id)return;
@@ -2807,7 +2891,40 @@ function renderHomeEditorial(){
       renderHomeFeature(featured,d,selected);
       const credit=document.querySelector(`[data-home-director="${featured.id}"]`);
       if(credit&&d.dirs.length)credit.innerHTML=[d.dirsFull&&d.dirsFull[0]?kgPersonLink(d.dirsFull[0],"Режиссёр"):esc(d.dirs[0]),homeFilmYear(featured)].filter(Boolean).join(" · ");
-    }).catch(e=>{homeEditorial.details.delete(featured.id);console.warn("[Moven] Не удалось загрузить данные фильма дня:",e);});
+    }).catch(e=>{
+      // Keep the calendar card available and retry a missing TMDB record only when it is opened.
+      if(e.status!==404)homeEditorial.details.delete(featured.id);
+      console.warn("[Moven] Не удалось загрузить данные фильма дня:",e);
+    });
+  }
+
+  return changed;
+}
+
+function renderHomeEditorial(){
+  if(!homeEditorialRoot)return;
+  refreshCalendarMovie();
+  const carousel=$("kg-home-europe");
+  const scrollLeft=carousel.scrollLeft,anchor=homeEditorial.scrollAnchorId&&carousel.querySelector(`[data-home-meta="${homeEditorial.scrollAnchorId}"]`),anchorTop=anchor?anchor.getBoundingClientRect().top:null;
+  if(!homeEditorial.films.length)return;
+  const palette=currentHomePalette();
+  carousel.innerHTML=palette.map(homeFilmCard).join("");
+  if(homePaletteNear())warmHomePosters(palette);
+  carousel.scrollLeft=scrollLeft;
+  if(anchorTop!==null)requestAnimationFrame(()=>{
+    const restored=carousel.querySelector(`[data-home-meta="${homeEditorial.scrollAnchorId}"]`);
+    if(restored)window.scrollBy(0,restored.getBoundingClientRect().top-anchorTop);
+  });
+  homeEditorial.observer?.disconnect();
+  if("IntersectionObserver"in window){
+    homeEditorial.observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+      if(!entry.isIntersecting)return;
+      const card=entry.target;homeEditorial.observer.unobserve(card);
+      loadHomeDirector(card.dataset.homeMeta);
+    }),{root:null,rootMargin:"80px"});
+    carousel.querySelectorAll("[data-home-meta]").forEach(card=>homeEditorial.observer.observe(card));
+  }else{
+    [...carousel.querySelectorAll("[data-home-meta]")].slice(0,4).forEach(card=>loadHomeDirector(card.dataset.homeMeta));
   }
 }
 async function loadHomeDirector(id){
@@ -2866,21 +2983,12 @@ document.addEventListener("kg:watched-change",()=>{
   }
 });
 
-function refreshPublishedMovie(){
-  const film=currentHomeFeatured();
-  if(!film)return false;
-  const feature=$("kg-home-feature");
-  if(D.selected?._placement!=="home"||!feature.querySelector("[data-selected-film]")){
-    renderHomeFeature(film,homeEditorial.directorData.get(film.id),null);
-  }
-  return true;
-}
-
 function renderHomeEditorialMessage(message,action){
-  if(!refreshPublishedMovie()) $("kg-home-feature").innerHTML=`<p class="font-micro-caption text-micro-caption text-primary font-bold uppercase tracking-wider">${uiText("Выбор дня")}</p><p role="status" class="font-body-sm text-body-sm text-text-muted mt-2">${esc(uiText(message))}</p>${action?`<button type="button" data-home-act="${action}" class="mt-3 px-3 py-2 rounded-lg bg-surface-container-highest text-primary-container font-label-sm text-label-sm font-semibold">${uiText(action==="set-key"?"Добавить ключ TMDB":"Повторить загрузку")}</button>`:""}`;
-  $("kg-home-europe").innerHTML=`<p class="font-body-sm text-body-sm text-text-muted py-2">${uiText("Фильмы появятся после загрузки данных.")}</p>`;
+  refreshCalendarMovie();
+  $("kg-home-europe").innerHTML=`<p class="font-micro-caption text-micro-caption text-primary font-bold uppercase tracking-wider">${uiText("Европейская палитра")}</p><p role="status" class="font-body-sm text-body-sm text-text-muted mt-2">${esc(uiText(message))}</p>${action?`<button type="button" data-home-act="${action}" class="mt-3 px-3 py-2 rounded-lg bg-surface-container-highest text-primary-container font-label-sm text-label-sm font-semibold">${uiText(action==="set-key"?"Добавить ключ TMDB":"Повторить загрузку")}</button>`:""}`;
 }
 async function loadHomeEditorial(force=false){
+  refreshCalendarMovie();
   if(homeEditorial.loading)return homeEditorial.pending;
   if(!apiKey){if(!homeEditorial.films.length)renderHomeEditorialMessage("Добавьте ключ TMDB, чтобы загрузить фильм и подборку европейского кино.","set-key");return false;}
   if(!force&&homeEditorial.loadedKey===apiKey)return true;
@@ -2972,6 +3080,7 @@ async function loadHomeEditorial(force=false){
     homeEditorial.films=films;
     homeEditorial.alternatives=byCountry;
     homeEditorial.loadedKey=apiKey;
+    homePaletteDate=localDateKey();
     homeEditorial.details.clear();homeEditorial.directorData.clear();homeEditorial.featureDetails=null;
     store.set("kgHomeEditorial",{
       rulesVersion:HOME_EDITORIAL_RULES_VERSION,
@@ -2988,7 +3097,18 @@ async function loadHomeEditorial(force=false){
     if(homeEditorial.pending===pending){homeEditorial.pending=null;homeEditorial.loading=false;}
   }
 }
-homeEditorialRoot.addEventListener("click",async e=>{
+for(const homeActionRoot of [
+  homeEditorialRoot,
+  $("kg-home-feature")
+]){
+  if(!homeActionRoot)throw new Error("Missing home action root");
+}
+
+for(const homeActionRoot of [
+  homeEditorialRoot,
+  $("kg-home-feature")
+]) homeActionRoot.addEventListener("click",async e=>{
+  if(homeActionRoot===homeEditorialRoot&&e.target.closest("#kg-home-feature"))return;
   const detailAction=e.target.closest("#kg-home-feature [data-act],#kg-home-europe-detail [data-act]");
   if(detailAction){
     e.stopPropagation();
@@ -2996,7 +3116,21 @@ homeEditorialRoot.addEventListener("click",async e=>{
     return;
   }
   if(e.target.closest("[data-trailer-action]"))return;
-  const button=e.target.closest("[data-home-act]");
+  let button=e.target.closest("[data-home-act]");
+
+  // The editorial movie artwork opens the same
+  // card as the existing primary action.
+  if(
+    !button &&
+    homeActionRoot===$("kg-home-feature") &&
+    !e.target.closest(
+      ".kg-moven-day-copy,button,a,input,select,textarea,label,[role='button'],[data-kg-bookmark],[data-act]"
+    )
+  ){
+    button=e.target.closest(".kg-moven-day-card")
+      ?.querySelector('.kg-moven-day-open[data-home-act="open"]');
+  }
+
   if(!button)return;
   e.stopPropagation();
   const action=button.dataset.homeAct;
@@ -3041,63 +3175,95 @@ async function settleWithLimit(items,limit,work){
   }));
   return results;
 }
-async function refreshAllCollections(forceAll=false){
-  const results=await settleWithLimit(catalogThemes,4,async t=>{
-    if (t.films) return themeDataCache.get(themeDataKey(t,2))?.data || curatedData(curatedAvailableFilms(t,META[t.id]).map(localizedCuratedFilm));
-    const cached=themeDataCache.get(themeDataKey(t,2));
-    if(!forceAll&&cached&&cached.date===localDateKey()&&Date.now()-cached.ts<DAY_MS)return cached.data;
-    const data=await loadTheme(t,2,true);
-    if(data._stale||data._partial)throw new Error("Сохранённые данные подборки не удалось обновить.");
-    const firstPage=themeDataCache.get(themeDataKey(t,1))?.data;
-    if(firstPage){saveThemeMeta(t,firstPage);if(catBuilt)paintMeta(t.id);}
-    return data;
-  });
-  sortCatalog();
-  const activeIndex=view==="collection"&&D.t?catalogThemes.findIndex(t=>t.id===D.t.id):-1;
-  if(activeIndex>=0){
-    const result=results[activeIndex];
-    if(result.status==="fulfilled"){
-      const t=D.t,r=result.value;
-      D.all=r.films;D.total=r.total;D.totals=r.totals;
-      $("cl-count").textContent=collectionFilmCount(r.total);
-      renderFilms();
-    }
-  }
-  return results.every(r=>r.status==="fulfilled");
+// HOME-AUDIT.15: viewport-gated editorial and scoped daily refresh.
+// Opening an individual collection still uses the original verified loadTheme path.
+// No full-catalog prewarming from HOME, focus or midnight events.
+function homePaletteNear(){
+  const node=$("kg-home-europe");
+  if(view!=="home"||document.hidden||!node?.getClientRects().length)return false;
+  const r=node.getBoundingClientRect();
+  return r.bottom>=-100&&r.top<=window.innerHeight+100;
 }
 function localDateKey(date=new Date()){
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 }
-function dailyRefreshDue(){
-  const last=Number(store.get("kgDailyRefreshAt",0));
-  return !last||Date.now()-last>=DAY_MS||store.get("kgDailyRefreshDate","")!==localDateKey();
+const scopedDailyDone=new Map(),scopedDailyAttempts=new Map(),scopedDailyPending=new Map();
+function dailyScope(){
+  if(view==="home"&&homePaletteNear())return "palette";
+  if(view==="collections")return "catalog";
+  if(view==="collection"&&D.t&&!D.t.series&&!D.selected)return "collection:"+D.t.id;
+  return "";
 }
-let dailyRefreshPromise=null,dailyAttemptAt=0;
+function dailyRefreshDue(){
+  const scope=dailyScope();
+  if(!scope)return false;
+  if(scope==="palette")return homeEditorial.loadedKey!==apiKey||!homeEditorial.films.length||homePaletteDate!==localDateKey();
+  return scopedDailyDone.get(scope)!==localDateKey();
+}
+async function refreshActiveCollection(force){
+  const selection=D,t=selection.t;
+  if(view!=="collection"||!t||t.series||selection.selected)return false;
+  const r=await loadTheme(t,selection.pages||2,force);
+  if(r._stale||r._partial)return false;
+  if(view!=="collection"||D!==selection||selection.selected)return true;
+  D.all=r.films;D.total=r.total;D.totals=r.totals;D.pageLimits=r.pageLimits||{};
+  D.partialLoad=false;D.seriesTotalExact=r.seriesTotalExact;
+  saveThemeMeta(t,r);if(catBuilt)paintMeta(t.id);
+  $("cl-count").textContent=collectionFilmCount(r.total);renderFilms();
+  return true;
+}
 async function refreshDailyData(force=false,ignoreCooldown=false){
-  if(!apiKey||(!force&&!dailyRefreshDue()))return false;
-  if(dailyRefreshPromise)return dailyRefreshPromise;
-  if(!ignoreCooldown&&Date.now()-dailyAttemptAt<15*60*1000)return false;
-  dailyAttemptAt=Date.now();
+  const scope=dailyScope();
+  if(!apiKey||!scope||(!force&&!dailyRefreshDue()))return false;
+  if(scopedDailyPending.has(scope))return scopedDailyPending.get(scope);
+  if(!ignoreCooldown&&Date.now()-(scopedDailyAttempts.get(scope)||0)<15*60*1000)return false;
+  scopedDailyAttempts.set(scope,Date.now());
+  const key=apiKey;
   const pending=(async()=>{
-    if(typeof window.invalidateFilmDataCaches==="function")window.invalidateFilmDataCaches();
-    const results=await Promise.allSettled([
-      loadHomeEditorial(true),
-      refreshAllCollections(force)
-    ]);
-    if(results.every(r=>r.status==="fulfilled"&&r.value)){
-      const now=Date.now();
-      store.set("kgDailyRefreshAt",now);
-      store.set("kgDailyRefreshDate",localDateKey());
-      return true;
-    }
-    console.warn("[Moven] Ежедневное обновление выполнено частично; сохранённые данные оставлены.");
-    setTimeout(()=>refreshDailyData(),15*60*1000);
+    try{
+      const ok=scope==="palette"?await loadHomeEditorial(force||homePaletteDate!==localDateKey()):
+        scope==="catalog"?await loadAllMeta(force):await refreshActiveCollection(force);
+      if(ok&&key===apiKey){
+        scopedDailyDone.set(scope,localDateKey());
+        if(scope==="palette"){
+          store.set("kgDailyRefreshAt",Date.now());
+          store.set("kgDailyRefreshDate",localDateKey());
+        }
+        return true;
+      }
+    }catch(error){console.warn("[Moven] Visible scope refresh failed",error);}
+    // Retry only if the same scope is still visible; no hidden catalogue sweep.
+    setTimeout(()=>{if(dailyScope()===scope)refreshDailyData();},15*60*1000);
     return false;
   })();
-  dailyRefreshPromise=pending;
-  try{return await pending;}finally{if(dailyRefreshPromise===pending)dailyRefreshPromise=null;}
+  scopedDailyPending.set(scope,pending);
+  try{return await pending;}finally{if(scopedDailyPending.get(scope)===pending)scopedDailyPending.delete(scope);}
 }
-function checkDailyRefresh(){updateWeeklySpotlight();if(dailyRefreshDue())refreshDailyData();}
+function checkDailyRefresh(){
+  if(refreshCalendarMovie()&&homeEditorial.films.length){
+    renderHomeEditorial();
+  }
+  updateWeeklySpotlight();
+  if(dailyRefreshDue())refreshDailyData();
+}
+
+function scheduleEditorialMidnight(){
+  const now=Date.now();
+  const next=(Math.floor(now/86400000)+1)*86400000;
+
+  setTimeout(()=>{
+    if(refreshCalendarMovie()&&homeEditorial.films.length){
+      renderHomeEditorial();
+    }
+
+    scheduleEditorialMidnight();
+  },Math.max(50,next-now+50));
+}
+
+queueMicrotask(()=>{
+  refreshCalendarMovie();
+  scheduleEditorialMidnight();
+});
 function scheduleDailyRefresh(){
   const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,5);
   const weekBoundary=(Math.floor(Date.now()/6048e5)+1)*6048e5;
@@ -3105,20 +3271,14 @@ function scheduleDailyRefresh(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkDailyRefresh();});
 window.addEventListener("pageshow",checkDailyRefresh);
-window.addEventListener("kg:editorial-calendar-changed",refreshPublishedMovie);
-queueMicrotask(refreshPublishedMovie);
-function scheduleMovieMidnight(){
-  const now=Date.now();
-  const next=(Math.floor(now/86400000)+1)*86400000;
-  setTimeout(()=>{
-    refreshPublishedMovie();
-    scheduleMovieMidnight();
-  },next-now+50);
-}
-scheduleMovieMidnight();
+window.addEventListener("kg:editorial-calendar-changed",()=>{
+  homeCalendarRenderedDate="";
+  if(refreshCalendarMovie()&&homeEditorial.films.length)renderHomeEditorial();
+});
 window.addEventListener("focus",checkDailyRefresh);
 const refreshForNewKey=()=>{
   homeEditorial.loadedKey="";
+  scopedDailyDone.clear();scopedDailyAttempts.clear();
   if(view==="mood"||view==="series-mood"){vm.dataset.key="";showView(view);}
   if(view==="oscar"){vo.dataset.key="";showView("oscar");}
   if(view==="series-gold")window.KGSeriesGold.show();
@@ -3139,14 +3299,24 @@ try {
         films.filter(f=>homeCandidateAllowed(f,cc))
       ]):[]);
     homeEditorial.loadedKey=homeEditorial.films.length===savedHome.films.length&&homeEditorial.alternatives.size?apiKey:"";
+    homePaletteDate=Number.isFinite(Number(savedHome.ts))?localDateKey(new Date(Number(savedHome.ts))):"";
     renderHomeEditorial();
   }
 } catch(error) {
   console.warn("[Moven] Editorial cache recovery failed",error);
   homeEditorial.films=[];homeEditorial.alternatives=new Map();homeEditorial.loadedKey="";
 }
-if(dailyRefreshDue())refreshDailyData().catch(error=>console.warn("[Moven] Daily refresh failed",error));
-else if(!homeEditorial.films.length||homeEditorial.loadedKey!==apiKey)loadHomeEditorial().catch(error=>console.warn("[Moven] Editorial refresh failed",error));
+if(!homeEditorial.films.length)renderHomeEditorialMessage(apiKey?"Загружаем фильмы и данные TMDB…":"Добавьте ключ TMDB, чтобы загрузить фильм и подборку европейского кино.",apiKey?null:"set-key");
+function requestVisiblePalette(){
+  if(homePaletteNear()&&dailyRefreshDue())refreshDailyData().catch(error=>console.warn("[Moven] Editorial refresh failed",error));
+}
+if("IntersectionObserver" in window){
+  const paletteVisibility=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting))requestVisiblePalette();
+  },{rootMargin:"100px 0px"});
+  paletteVisibility.observe($("kg-home-europe"));
+}else window.addEventListener("scroll",requestVisiblePalette,{passive:true});
+window.addEventListener("resize",requestVisiblePalette,{passive:true});
 scheduleDailyRefresh();
 /* TV collections share the catalog cards, layout controls and show details with Moven. */
 const tvThemes=[

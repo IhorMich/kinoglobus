@@ -126,7 +126,7 @@ async function verifyLogos(
             await opener.click();
 
             const slide=lightbox.locator(
-                ".kg-extras-stage img"
+                ".kg-extras-slide[aria-current] img"
             );
 
             await expect(slide).toBeVisible();
@@ -154,12 +154,10 @@ async function verifyLogos(
                 "[data-lb-prev],[data-lb-next]"
             );
 
-            if(logos.length===1){
-                await expect(navigation).toHaveCount(0);
-            }else{
-                await expect(navigation).toHaveCount(2);
+            await expect(navigation).toHaveCount(0);
+            if(logos.length>1){
 
-                await lightbox.locator("[data-lb-next]").click();
+                await page.keyboard.press("ArrowRight");
 
                 const next=actual[position%logos.length]
                     .split("/").pop();
@@ -169,7 +167,7 @@ async function verifyLogos(
                     new RegExp(next.replace(".svg","\\.svg")+"$")
                 );
 
-                await lightbox.locator("[data-lb-prev]").click();
+                await page.keyboard.press("ArrowLeft");
 
                 await expect(slide).toHaveAttribute(
                     "src",
@@ -325,7 +323,7 @@ async function openMovie({page, context}, images, cfg) {
 
 async function expectSlide(lightbox, position, total, size, name) {
     await expect(lightbox.locator(".kg-extras-count")).toHaveText(`${position} / ${total}`);
-    const slide = lightbox.locator(".kg-extras-stage img");
+    const slide = lightbox.locator(".kg-extras-slide[aria-current] img");
     await expect(slide).toHaveAttribute("src", `${IMAGE_ORIGIN}/t/p/${size}/ft0502-${name}.svg`);
     await expect.poll(() => slide.evaluate(element => element.naturalWidth)).toBe(32);
 }
@@ -456,7 +454,7 @@ async function setup({page, context}, {images = {}, related = () => reply({resul
 
 async function expectSlide(lightbox, position, total, size, name) {
     await expect(lightbox.locator(".kg-extras-count")).toHaveText(`${position} / ${total}`);
-    const slide = lightbox.locator(".kg-extras-stage img");
+    const slide = lightbox.locator(".kg-extras-slide[aria-current] img");
     await expect(slide).toHaveAttribute("src", `${IMAGE_ORIGIN}/t/p/${size}/ft05033-${name}.svg`);
     await expect.poll(() => slide.evaluate(element => element.naturalWidth)).toBe(32);
 }

@@ -511,6 +511,7 @@ async ({page,context}) => {
             {timeout:15000}
         );
 
+        await page.locator("#explore-filter-toggle").click();
         await expect(
             page.locator("#country-filter-button")
         ).toBeVisible({timeout:10000});

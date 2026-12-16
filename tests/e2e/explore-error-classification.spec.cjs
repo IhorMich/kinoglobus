@@ -163,6 +163,7 @@ for (const scenario of scenarios) {
             const engine = page.locator("#go");
             const error = page.locator("#err");
 
+            await page.locator("#explore-filter-toggle").click();
             {
 const diagnosticFilter =
             page.locator("#country-filter-button");

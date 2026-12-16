@@ -56,7 +56,7 @@
   function styles(){
     if(document.getElementById("kg-legal-watch-style"))return;
     const style=document.createElement("style");style.id="kg-legal-watch-style";
-    style.textContent=`.kgw-row{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:9px}.kgw-service{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;flex:none;overflow:hidden;border:1px solid rgb(var(--kg-accent-muted)/0.21961);border-radius:12px;background:linear-gradient(145deg,rgb(var(--kg-neutral-79)),rgb(var(--kg-neutral-39)));box-shadow:0 3px 12px rgb(var(--kg-black)/0.26667);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.kgw-service:hover,.kgw-service:focus-visible{transform:translateY(-2px);border-color:rgb(var(--kg-primary-fixed-dim));box-shadow:0 5px 16px rgb(var(--kg-black)/0.46667);outline:none}.kgw-service img{display:block;width:100%;height:100%;padding:4px;object-fit:contain;border-radius:11px;background:transparent}.kgw-service-fallback{display:grid;place-items:center;width:100%;height:100%;color:rgb(var(--kg-accent-warm));font:700 14px/1 system-ui,sans-serif}.kgw-info{display:grid;gap:6px;font-size:12px}.kgw-links{display:flex;flex-wrap:wrap;gap:8px}.kgw-info a:not(.kgw-service){text-decoration:underline}.kgw-row[hidden]{display:none}@media(min-width:640px){.kgw-row{gap:11px}.kgw-service{width:48px;height:48px}}`;
+    style.textContent=`.kgw-row{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:9px}.kgw-service{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;flex:none;overflow:hidden;border:1px solid rgb(var(--kg-accent-muted)/0.21961);border-radius:12px;background:linear-gradient(145deg,rgb(var(--kg-neutral-79)),rgb(var(--kg-neutral-39)));box-shadow:0 3px 12px rgb(var(--kg-black)/0.26667);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}.kgw-service:hover,.kgw-service:focus-visible{transform:translateY(-2px);border-color:rgb(var(--kg-primary-fixed-dim));box-shadow:0 5px 16px rgb(var(--kg-black)/0.46667);outline:none}.kgw-info{display:grid;gap:6px;font-size:12px}.kgw-links{display:flex;flex-wrap:wrap;gap:8px}.kgw-info a:not(.kgw-service){text-decoration:underline}.kgw-row[hidden]{display:none}@media(min-width:640px){.kgw-row{gap:11px}.kgw-service{width:48px;height:48px}}`;
     document.head.appendChild(style);
   }
   async function providerData(id) {
@@ -99,6 +99,19 @@
     return providers;
   }
   const providerName = provider => typeof provider.provider_name === "string" ? provider.provider_name.trim() : "";
+  function logoMarkup(name, url) {
+    const initials = Array.from(name).slice(0, 2).join("").toUpperCase();
+    const image = url
+      ? `<img src="${escape(url)}" alt="" loading="lazy" onerror="this.hidden=true">`
+      : "";
+    return `<span class="kg-provider-logo" aria-hidden="true">${image}<span class="kgw-service-fallback">${escape(initials)}</span></span>`;
+  }
+  function serviceRowsMarkup(tiles, expanded, extraId) {
+    const main=tiles.slice(0,6).join("");
+    const extra=tiles.slice(6,17);
+    if(!extra.length)return main;
+    return `${main}<button type="button" data-watch-more aria-controls="${extraId}" aria-expanded="${expanded}">${escape(uiText(expanded ? "Свернуть" : "Ещё"))}</button><div id="${extraId}" class="kg-sh-platform-extra" ${expanded ? "" : "hidden"}>${extra.join("")}</div>`;
+  }
   async function providersFor(id) {
     const code = region();
     if (!code) return {region: code, names: []};
@@ -112,7 +125,7 @@
       const name=providerName(provider)||uiText("Сервис просмотра");
       const site=officialSites.find(([pattern])=>pattern.test(name))?.[1];
       const href=site||`https://apps.apple.com/search?term=${encodeURIComponent(name)}`;
-      const logo=provider.logo_path?`<img src="https://image.tmdb.org/t/p/w92${escape(provider.logo_path)}" alt="${escape(name)}" loading="lazy">`:`<span class="kgw-service-fallback" aria-hidden="true">${escape(name.slice(0,2).toUpperCase())}</span>`;
+      const logo = logoMarkup(name, provider.logo_path ? `https://image.tmdb.org/t/p/w92${provider.logo_path}` : "");
       return `<a class="kgw-service" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${escape(uiText("Открыть {name}", {name}))}" title="${escape(name)}">${logo}</a>`;
     }).join("");
     section.innerHTML = `<div class="kgw-info"><div class="kgw-links">${links}</div>
@@ -132,9 +145,10 @@
     selectedRegion = normalizeRegion(value);
     store.set("kgWatchRegion", selectedRegion);
     document.querySelectorAll("[data-kg-legal-watch]").forEach(refresh);
+    document.dispatchEvent(new Event("kg:watch-region-change"));
   }
   const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType!==1)return;if(node.matches?.("[data-kg-legal-watch]"))hydrate(node);node.querySelectorAll?.("[data-kg-legal-watch]").forEach(hydrate);} )));
   observer.observe(document.documentElement,{childList:true,subtree:true});
   document.querySelectorAll("[data-kg-legal-watch]").forEach(hydrate);
-  window.KGLegalWatch=Object.freeze({markup, providersFor, regionOptions, getRegion:() => selectedRegion, getRegionName:() => countryName(region()), getEffectiveRegion:region, setRegion});
+  window.KGLegalWatch=Object.freeze({markup, logoMarkup, serviceRowsMarkup, providersFor, regionOptions, getRegion:() => selectedRegion, getRegionName:() => countryName(region()), getEffectiveRegion:region, setRegion});
 })();

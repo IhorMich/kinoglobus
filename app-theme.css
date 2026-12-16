@@ -1380,6 +1380,74 @@ body {
   flex: none;
 }
 
+/* The globe search panel uses the same controls in Movie and TV. */
+#globe-search-actions {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  box-sizing: border-box;
+  background: rgb(var(--kg-surface-panel));
+  border: 1px solid rgb(var(--kg-surface-border-subtle));
+  border-radius: 20px;
+}
+
+#explore-presets {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#explore-presets > .kg-explore-preset {
+  min-width: 0;
+  min-height: 36px;
+  padding: 3px 4px;
+  gap: 4px;
+  font: 600 12px/1.25 var(--kg-font-interface);
+}
+
+#explore-presets > .kg-explore-preset > span:last-child {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#explore-presets .material-symbols-outlined {
+  flex: none;
+  font-size: 15px;
+}
+
+#explore-filter-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  list-style: none;
+  border-radius: var(--kg-radius-button);
+  background: rgb(var(--kg-surface-container));
+  color: rgb(var(--kg-on-surface));
+  font: 500 13px/1.3 var(--kg-font-interface);
+  cursor: pointer;
+}
+
+#explore-filter-toggle::-webkit-details-marker { display: none; }
+#explore-filter-toggle .material-symbols-outlined { font-size: 17px; color: rgb(var(--kg-primary)); }
+#explore-filter-toggle .material-symbols-outlined:last-child { color: rgb(var(--kg-text-muted)); }
+#explore-filters[open] #explore-filter-toggle .material-symbols-outlined:last-child { transform: rotate(180deg); }
+#explore-filter-summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#explore-filter-fields { padding-top: 8px; }
+
+#globe-search-actions .kg-explore-primary {
+  min-height: 44px;
+  padding: 5px 12px;
+  gap: 8px;
+  font: 600 15px/1.3 var(--kg-font-interface);
+}
+
+#globe-search-actions #btn-spin-secondary-icon { font-size: 20px; }
+
 /* Full-width media keeps its composition without inheriting card gutters. */
 #roulette-section {
   width: 100vw;
@@ -1458,6 +1526,214 @@ body {
   width: auto;
   align-self: stretch;
   margin-inline: -1rem;
+}
+
+/* Home feed headings share the app's small heading style in both media modes. */
+:is(#kg-home-releases, #kg-home-editorial, #kg-series-hub) {
+  --kg-home-heading-gap: 0.75rem;
+  --kg-home-section-gap: 1.5rem;
+  --kg-home-section-gutter: 1rem;
+}
+
+#kg-home-releases,
+#kg-home-editorial {
+  row-gap: var(--kg-home-section-gap);
+}
+
+:is(#kg-home-releases, #kg-home-editorial) h2[id^="kg-release-"],
+#kg-home-europe-title,
+#kg-home-personal-movie-title,
+#kg-home-personal-tv-title,
+#kg-series-hub .kg-sh-heading > h3 {
+  min-width: 0;
+  font: 600 18px/22px var(--kg-font-heading);
+  letter-spacing: -0.025em;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#kg-home-europe-title {
+  text-overflow: clip;
+}
+
+#kg-home-editorial > section[aria-labelledby="kg-home-europe-title"] > div:first-child {
+  margin-bottom: var(--kg-home-heading-gap);
+}
+
+:is(#kg-home-releases, #kg-home-editorial) > section[aria-labelledby^="kg-release-"],
+#kg-home-personal-movie,
+#kg-series-hub #kg-home-personal-tv,
+#kg-series-hub > :is(.kg-sh-platforms, .kg-sh-schedule, .kg-sh-premieres, .kg-sh-popular-section) {
+  row-gap: var(--kg-home-heading-gap);
+}
+
+#kg-series-hub > :is(.kg-sh-platforms, .kg-sh-schedule, .kg-sh-premieres, .kg-sh-popular-section, #kg-home-personal-tv) {
+  padding-bottom: var(--kg-home-section-gap);
+}
+
+#kg-series-hub > :is(.kg-sh-platforms, .kg-sh-popular-section, #kg-home-personal-tv),
+#kg-series-hub :is(.kg-sh-schedule, .kg-sh-premieres) > .kg-sh-heading,
+#kg-series-hub :is(.kg-sh-scroll, .kg-sh-platform-scroll) {
+  padding-inline: var(--kg-home-section-gutter);
+}
+
+#kg-series-hub .kg-sh-scroll {
+  scroll-padding-inline: var(--kg-home-section-gutter);
+}
+
+#kg-series-hub .kg-sh-platform-scroll {
+  margin-inline: calc(-1 * var(--kg-home-section-gutter));
+}
+
+#kg-series-hub .kg-sh-heading > h3::before {
+  top: 3px;
+}
+
+#kg-series-hub .kg-sh-schedule-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.kg-cal-month-header h2,
+#kg-personal-calendar .kg-mc-grid-head h2 {
+  font: 600 18px/22px var(--kg-font-heading);
+}
+
+.kg-cal-grid > button,
+#kg-personal-calendar .kg-mc-grid > button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(var(--kg-surface-container-lowest) / .55);
+  color: rgb(var(--kg-on-surface));
+  font: 600 14px/1 var(--kg-font-interface);
+}
+
+.kg-cal-grid > button[aria-current="date"],
+#kg-personal-calendar .kg-mc-grid > button[aria-current="date"] {
+  color: rgb(var(--kg-primary));
+  box-shadow: inset 0 0 0 1px rgb(var(--kg-primary) / .55);
+}
+
+.kg-cal-grid > button[aria-pressed="true"],
+#kg-personal-calendar .kg-mc-grid > button[aria-pressed="true"] {
+  background: rgb(var(--kg-primary) / .15);
+  color: rgb(var(--kg-primary));
+  box-shadow: inset 0 0 0 1px rgb(var(--kg-primary) / .65);
+  opacity: 1;
+}
+
+.kg-cal-grid > button > i[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.kg-provider-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  color: rgb(var(--kg-primary-container));
+}
+
+.kgw-service .kg-provider-logo {
+  width: 100%;
+  height: 100%;
+}
+
+.kg-provider-logo > img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  object-fit: contain;
+}
+
+.kg-provider-logo > img[hidden],
+.kg-provider-logo > img:not([hidden]) + .kgw-service-fallback {
+  display: none;
+}
+
+.kgw-service-fallback {
+  font: 700 14px/1 var(--kg-font-interface);
+}
+
+#kg-series-hub .kg-provider-logo {
+  background-color: rgb(var(--kg-surface-container-high));
+}
+
+#kg-series-hub .kg-sh-platform-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .kg-provider-logo {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Portrait cards follow the home Movie rail's width and poster shape. */
+#kg-series-hub .kg-sh-premiere {
+  width: 10rem;
+  scroll-snap-align: start;
+}
+
+#kg-series-hub .kg-sh-portrait,
+#kg-series-hub .kg-sh-still {
+  border-radius: 0.75rem;
+  background-color: rgb(var(--kg-surface-container-high));
+}
+
+:is(.kg-home-release-card > button > span:first-child, .kg-home-film-poster,
+    #kg-series-hub .kg-sh-portrait, #kg-series-hub .kg-sh-still) img[data-kg-artwork-error] {
+  visibility: hidden;
+}
+
+:is(.kg-home-release-card > button > span:first-child, .kg-home-film-poster,
+    #kg-series-hub .kg-sh-portrait, #kg-series-hub .kg-sh-still):not(
+  :has(img[src]:not([src=""]):not([data-kg-artwork-error]))
+):not(
+  .kg-home-film-poster:has(> .material-symbols-outlined),
+  .kg-home-release-card > button > span:first-child:has(> span[aria-hidden="true"] > .material-symbols-outlined)
+)::before {
+  content: "movie" / "";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgb(var(--kg-primary-container));
+  font: 32px/1 "Material Symbols Outlined";
+  pointer-events: none;
+}
+
+:is(.kg-home-release-card > button > span:nth-child(2),
+    #kg-home-europe [data-home-act="open"] > span:nth-child(2),
+    #kg-series-hub .kg-sh-premiere > .kg-sh-title,
+    #kg-series-hub .kg-sh-popular > .kg-sh-title) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 700 13px/18px var(--kg-font-interface);
 }
 
 #cl-reel > div:nth-child(2) {
@@ -1733,7 +2009,6 @@ body {
   min-height: 44px;
   padding: 3px 4px;
   font-size: 13px;
-  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .kg-main-header-actions>.kg-media-switch button[aria-selected="true"]{background:rgb(var(--kg-primary)/.12);color:rgb(var(--kg-primary));box-shadow:none}
@@ -3016,4 +3291,18 @@ body {
 /* Cinema Amber: roulette pressed gradient */
 :root[data-kg-theme="cinema-amber"] #btn-spin-roulette:active:not(:disabled) {
   --kg-spin-background: var(--amber-primary-pressed-gradient);
+}
+
+:root[data-kg-theme="cinematic"] .kg-main-header-actions > .kg-media-switch button[aria-selected="true"],
+:root[data-kg-theme="cinematic"] .kg-cal-grid > button:is([aria-current="date"], [aria-pressed="true"]),
+:root[data-kg-theme="cinematic"] #kg-personal-calendar .kg-mc-grid > button:is([aria-current="date"], [aria-pressed="true"]) {
+  color: rgb(var(--cherry-accent-light));
+}
+
+
+/* HOME-DESIGN 11.3: Steel inactive media tab contrast. */
+:root[data-kg-theme="steel"]
+.kg-main-header-actions > .kg-media-switch
+button[aria-selected="false"] {
+  color: rgb(var(--kg-on-surface-variant));
 }

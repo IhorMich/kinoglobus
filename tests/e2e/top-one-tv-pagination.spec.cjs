@@ -236,6 +236,7 @@ async ({page,context}) => {
 
         pass("Application loaded in TV mode");
 
+        await page.locator("#explore-filter-toggle").click();
         await clickCentered(
             page.locator("#country-filter-button")
         );

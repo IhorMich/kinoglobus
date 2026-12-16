@@ -20,6 +20,25 @@
 
   const states = new Map();
 
+  function attachRailControls(element) {
+    const heading=element.querySelector('.kg-personal-heading');
+    const arrows=document.createElement('div');
+    arrows.className='kg-personal-arrows';
+    for (const [direction, name, path] of [[-1,'Назад','M15 5l-7 7 7 7'],[1,'Далее','M9 5l7 7-7 7']]) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.setAttribute('aria-label',uiText(name));
+      button.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+      button.addEventListener('click',()=>{
+        const rail=element.querySelector('[data-recommendation-feed]')?.firstElementChild;
+        if(rail)rail.scrollBy({left:direction*rail.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      });
+      arrows.append(button);
+    }
+    heading.append(arrows);
+  }
+
+
   function posterCard(film) {
     const title = film.title ||
       film.original_title || film.name ||
@@ -326,18 +345,16 @@
       return states.get("movie");
     }
 
-    const anchor = document
-      .getElementById("kg-release-digital-title")
-      ?.closest("section");
+    const anchor = document.getElementById("kg-home-trends-movie");
 
     if (!anchor) {
-      throw new Error("Digital releases anchor missing");
+      throw new Error("Movie trends anchor missing");
     }
 
     const element = document.createElement("section");
 
     element.id = "kg-home-personal-movie";
-    element.className = "flex flex-col gap-3.5";
+    element.className = "kg-home-personal flex flex-col gap-3.5";
     element.hidden = true;
     element.style.display = "none";
 
@@ -347,7 +364,7 @@
     );
 
     element.innerHTML = `
-      <div class="min-w-0">
+      <div class="kg-personal-heading"><div class="min-w-0">
         <div class="flex items-center gap-1.5 text-primary-container">
           <span class="material-symbols-outlined text-[18px]"
             aria-hidden="true">auto_awesome</span>
@@ -361,7 +378,7 @@
         <p class="font-body-sm text-body-sm text-on-surface-variant">
           ${copy("На основе ваших предпочтений")}
         </p>
-      </div>
+      </div></div>
 
       <div>
         <div data-recommendation-feed></div>
@@ -371,6 +388,7 @@
           data-home-inline-film hidden></div>
       </div>`;
 
+    attachRailControls(element);
     anchor.after(element);
 
     const state = {
@@ -574,18 +592,16 @@
     }
 
     const root = document.getElementById("kg-series-hub");
-    const anchor = root?.querySelector(
-      '[data-sh-feed="premieres"]'
-    )?.closest("section");
+    const anchor = root?.querySelector('#kg-home-trends-tv');
 
     if (!anchor) {
-      throw new Error("Series premieres anchor missing");
+      throw new Error("Series trends anchor missing");
     }
 
     const element = document.createElement("section");
 
     element.id = "kg-home-personal-tv";
-    element.className = "flex flex-col gap-3.5";
+    element.className = "kg-home-personal flex flex-col gap-3.5";
     element.hidden = true;
     element.style.display = "none";
 
@@ -595,7 +611,7 @@
     );
 
     element.innerHTML = `
-      <div class="min-w-0">
+      <div class="kg-personal-heading"><div class="min-w-0">
         <div class="flex items-center gap-1.5 text-primary-container">
           <span class="material-symbols-outlined text-[18px]"
             aria-hidden="true">auto_awesome</span>
@@ -607,9 +623,10 @@
         <p class="font-body-sm text-body-sm text-on-surface-variant">
           ${copy("На основе ваших предпочтений")}
         </p>
-      </div>
+      </div></div>
       <div data-recommendation-feed></div>`;
 
+    attachRailControls(element);
     anchor.after(element);
 
     const state = {

@@ -254,8 +254,41 @@ test("FT-02.02 premieres recovery and card actions",
     const id = await card.getAttribute("data-sh-id");
 
     const opener = card.locator(selector);
-     const beforeScroll = await scrollSnapshot(opener, true);
+     await scrollSnapshot(opener, true);
+
+     await opener.evaluate(node => {
+       window.__movenReturnPosition = null;
+
+       node.addEventListener("click", event => {
+         let rail = node.parentElement;
+
+         while (rail && !(
+           rail.scrollWidth > rail.clientWidth + 2 &&
+           /auto|scroll/.test(getComputedStyle(rail).overflowX)
+         )) {
+           rail = rail.parentElement;
+         }
+
+         if (!rail) throw new Error("Scrollable rail not found");
+
+         window.__movenReturnPosition = {
+           x: rail.scrollLeft,
+           y: window.scrollY,
+           max: rail.scrollWidth - rail.clientWidth,
+           trusted: event.isTrusted
+         };
+       }, {capture:true, once:true});
+     });
+
      await opener.click();
+
+     const beforeScroll = await page.evaluate(
+       () => window.__movenReturnPosition
+     );
+
+     expect(beforeScroll).not.toBeNull();
+     expect(beforeScroll.trusted).toBe(true);
+     expect(beforeScroll.x).toBeGreaterThan(1);
 
     await expect(dialog).toBeVisible({
       timeout:30000

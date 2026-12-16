@@ -872,7 +872,7 @@ async function inspectGallery(page,card,type,config) {
             lightbox.locator(".kg-extras-count")
         ).toHaveText(`1 / ${count}`);
 
-        const image = lightbox.locator(".kg-extras-stage img");
+        const image = lightbox.locator(".kg-extras-slide[aria-current] img");
 
         await expect(image).toHaveAttribute(
             "src",
@@ -886,13 +886,13 @@ async function inspectGallery(page,card,type,config) {
         );
 
         if (count > 1) {
-            await lightbox.locator("[data-lb-next]").click();
+            await page.keyboard.press("ArrowRight");
 
             await expect(
                 lightbox.locator(".kg-extras-count")
             ).toHaveText(`2 / ${count}`);
 
-            await lightbox.locator("[data-lb-prev]").click();
+            await page.keyboard.press("ArrowLeft");
 
             await expect(
                 lightbox.locator(".kg-extras-count")

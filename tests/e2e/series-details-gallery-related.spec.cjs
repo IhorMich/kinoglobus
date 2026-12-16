@@ -96,7 +96,7 @@ async function setup({page, context}, {images = {}, related = () => reply({resul
 
 async function expectSlide(lightbox, position, total, size, name) {
     await expect(lightbox.locator(".kg-extras-count")).toHaveText(`${position} / ${total}`);
-    const slide = lightbox.locator(".kg-extras-stage img");
+    const slide = lightbox.locator(".kg-extras-slide[aria-current] img");
     await expect(slide).toHaveAttribute("src", `${IMAGE_ORIGIN}/t/p/${size}/ft05033-${name}.svg`);
     await expect.poll(() => slide.evaluate(element => element.naturalWidth)).toBe(32);
 }
@@ -120,7 +120,8 @@ test("FT-05.03.3 TV gallery renders real stills and posters and retains the sele
 
     await thumbs.first().click();
     await expectSlide(ui.lightbox, 1, 3, "w1280", "shot-a");
-    await ui.lightbox.locator("[data-lb-prev]").click();
+    await expect(ui.lightbox.locator("[data-lb-prev], [data-lb-next]")).toHaveCount(0);
+    await page.keyboard.press("ArrowLeft");
     await expectSlide(ui.lightbox, 3, 3, "w1280", "shot-en");
     await ui.lightbox.locator("[data-lb-close]").click();
     await expect(ui.lightbox).toHaveCount(0);

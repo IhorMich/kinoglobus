@@ -191,8 +191,7 @@ test("HOME-01 responsive main screen layout", async ({
         "#btn-top-one",
         "#btn-oscar-laureate",
         "#btn-mode-surprise",
-        "#genre-filter-button",
-        "#country-filter-button"
+        "#explore-filter-toggle"
     ];
 
     for (const selector of controls) {

@@ -160,8 +160,7 @@ test("APP-03 saved key and main screen controls", async ({
         "[data-kg-search-open]",
         '[data-path="nastrojki"]',
         "#kg-account-open",
-        "#genre-filter-button",
-        "#country-filter-button"
+        "#explore-filter-toggle"
     ];
 
     for (const selector of controls) {

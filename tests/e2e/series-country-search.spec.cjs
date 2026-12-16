@@ -167,6 +167,7 @@ async ({page,context}) => {
 
         pass("Series mode active");
 
+        await page.locator("#explore-filter-toggle").click();
         const filter = page.locator(
             "#country-filter-button"
         );

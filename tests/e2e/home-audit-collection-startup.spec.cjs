@@ -1,0 +1,33 @@
+"use strict";
+const {test,expect}=require("../helpers/playwright-fixture.cjs");
+const {installHttpMock}=require("../helpers/playwright-http-mock.cjs");
+const {API_KEY}=require("../helpers/tmdb-http-mock.cjs");
+test("HOME-AUDIT.15 no hidden collection sweep at cold startup",async({page,context})=>{
+  test.setTimeout(80000);
+  await installHttpMock(context);
+  await context.addInitScript(key=>{if(location.origin==='http://127.0.0.1:4173')localStorage.setItem('tmdbKey',JSON.stringify(key));},API_KEY);
+  await page.setViewportSize({width:1280,height:800});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const rows=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',req=>{
+    const u=new URL(req.url());if(u.hostname!=='api.themoviedb.org')return;
+    const q=u.searchParams;
+    rows.push({path:u.pathname,palette:u.pathname==='/3/discover/movie'&&q.has('with_origin_country')&&q.get('vote_count.gte')==='30'&&q.get('sort_by')==='popularity.desc',collection:u.pathname==='/3/discover/movie'&&q.has('with_origin_country')&&q.has('with_genres')&&q.get('vote_average.gte')==='6.5'});
+  });
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#kg-launch-splash')).toHaveCount(0,{timeout:25000});
+  await page.waitForTimeout(2500);
+  const startup=rows.slice();
+  console.log('COLD START REQUESTS:',startup.length,'COLLECTION:',startup.filter(r=>r.collection).length,'PALETTE:',startup.filter(r=>r.palette).length);
+  expect(startup.filter(r=>r.collection)).toHaveLength(0);
+  const palette=page.locator('#kg-home-europe');
+  const near=await palette.evaluate(el=>el.getBoundingClientRect().top<=innerHeight+100);
+  expect(near,'Palette must be below startup viewport for this test').toBe(false);
+  expect(startup.filter(r=>r.palette)).toHaveLength(0);
+  await palette.scrollIntoViewIfNeeded();
+  await expect.poll(()=>rows.filter(r=>r.palette).length,{timeout:15000}).toBeGreaterThan(0);
+  console.log('PALETTE ON VIEWPORT ENTRY: PASS');
+  expect(rows.filter(r=>r.collection)).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

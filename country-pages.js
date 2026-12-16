@@ -666,8 +666,6 @@
   const shortCountries=['JP','FR','KR','IT','AU','US'];
   const watchedFor=code=>app.watched().filter(f=>creditedCountries(f).includes(code));
   const localSavedFilm=f=>({...f,id:f.id,title:f.title,original_title:f.original||'',release_date:f.year?f.year+'-01-01':'',poster_path:f.poster||null,vote_average:f.score||0,vote_count:f.votes||0,overview:f.overview||'',origin_country:f.countries||[f.cc],_kgCountry:f.cc});
-  const favorites=()=>{try{return JSON.parse(localStorage.getItem('kgCountryFavorites')||'[]')}catch(_){return[]}};
-  const favoriteLabel = saved => uiText(saved ? "Убрать из избранного" : "Добавить в избранное");
   const unique=a=>[...new Set(a.filter(Boolean))];
   // Bayesian rating prevents a tiny number of perfect scores from dominating the country feature.
   const countryScore=f=>{const votes=Number(f?.vote_count)||0,rating=Number(f?.vote_average)||0,priorVotes=1000,priorRating=6.6;return (votes/(votes+priorVotes))*rating+(priorVotes/(votes+priorVotes))*priorRating;};
@@ -1032,13 +1030,11 @@
     const catalogCount = loading ? '…' : total == null ? '—' : fmt(total);
     const catalogFoot = total == null ? uiText("Нет данных") : uiText("фильмов в каталоге TMDB");
     const filmCount = total ?? films.length;
-    const favoriteCountries = favorites();
-    const saved = favoriteCountries.includes(code);
     const genres=unique(films.flatMap(f=>f._genres||[])).slice(0,3);
     const editorial={JP:'«От самурайского эпоса Акиры Куросавы до анимационной магии Studio Ghibli и медитативного неонуара».',FR:'«От поэтического реализма и новой волны до авторского кино, которое меняет язык экрана».',KR:'«От пронзительных семейных драм до смелых жанровых историй и нового корейского нуара».',IT:'«От неореализма послевоенных улиц до барочной красоты итальянского авторского кино».',AU:'«Большие пейзажи, независимый дух и истории, в которых чувствуется дыхание целого континента».',US:'«От золотого века Голливуда до независимого кино — большая история американского экрана».',GB:'«Классическая школа актёрского мастерства, остроумные драмы и смелое британское кино».',DE:'«От экспрессионистских теней до точных, бескомпромиссных историй современного немецкого кино».',IN:'«Музыка, масштабные семейные саги и десятки кинематографических традиций одной страны».',PL:'«Поэтическое авторское кино и истории, оставившие глубокий след в мировой культуре».'}[code]||uiText("«Откройте для себя кино {country}: заметные авторы, истории и фильмы разных эпох».", {country: name});
     const latest=marked.slice().sort((a,b)=>String(b.watchedAt||'').localeCompare(String(a.watchedAt||'')))[0];
     root.innerHTML=`
-      <header class="kgc-head"><button class="kgc-icon" data-atlas-back aria-label="${passportFromCatalog ? uiText("Назад к каталогу") : uiText("Назад к атласу")}"><span class="material-symbols-outlined">arrow_back</span></button><div class="kgc-head-title"><div class="kgc-head-title-row"><b>${uiText("Путешествие")}</b></div></div><button class="kgc-icon" data-country-share="${code}" aria-label="${uiText("Поделиться")}"><span class="material-symbols-outlined">share</span></button><button class="kgc-icon" data-country-favorite="${code}" aria-label="${favoriteLabel(saved)}"><span class="material-symbols-outlined" aria-hidden="true">${saved ? 'bookmark_added' : 'bookmark_add'}</span></button><button class="kgc-icon kgc-account-icon" data-kga-account aria-label="${uiText("Профиль")}"><span class="material-symbols-outlined">person</span></button></header>
+      <header class="kgc-head"><button class="kgc-icon" data-atlas-back aria-label="${passportFromCatalog ? uiText("Назад к каталогу") : uiText("Назад к атласу")}"><span class="material-symbols-outlined">arrow_back</span></button><div class="kgc-head-title"><div class="kgc-head-title-row"><b>${uiText("Путешествие")}</b></div></div></header>
       <section class="kgc-hero-full${nWatched?' kgc-hero-opened':''}">${flagBackdrop(code)}<div class="kgc-hero-copy"><h1 class="kgc-country-name">${esc(name)}</h1><span class="kgc-passport-label">${uiText("Кинопаспорт страны")}</span>${nWatched?'':`<p class="kgc-blurb">${esc(uiText(editorial))}</p>`}<div class="kgc-action-row"><button type="button" class="kgc-btn" data-country-search="${code}" ${loading?'disabled':''}><span class="material-symbols-outlined">casino</span>${uiText("Найти фильм этой страны")}</button></div></div></section>
       <div class="kgc-pad" data-country-search-reel hidden></div>
       <div class="kgc-search-result" data-country-search-result hidden></div>
@@ -1199,8 +1195,8 @@
   const mapButton=document.getElementById('mapBtn');
   const originalMapClick=mapButton?.onclick;
   if(mapButton)mapButton.onclick=function(event){originalMapClick?.call(this,event);showAtlas();};
-  document.addEventListener('click',async event=>{
-    const target=event.target.closest('[data-open-country],[data-return-statistics],[data-atlas-back],[data-atlas-close],[data-country-search],[data-open-map],[data-open-globe],[data-atlas-scroll-map],[data-country-filter],[data-load-more],[data-country-favorite],[data-country-share],[data-kga-account],[data-film-id],[data-open-saved]');
+  document.addEventListener('click',event=>{
+    const target=event.target.closest('[data-open-country],[data-return-statistics],[data-atlas-back],[data-atlas-close],[data-country-search],[data-open-map],[data-open-globe],[data-atlas-scroll-map],[data-country-filter],[data-load-more],[data-kga-account],[data-film-id],[data-open-saved]');
     if(!target || !dialog.contains(target))return;
     if(target.dataset.openCountry){country(target.dataset.openCountry);return;}
     if(target.hasAttribute('data-return-statistics')){returnToStatistics();return;}
@@ -1233,23 +1229,6 @@
     }
     if(target.dataset.countrySearch){findCountryFilm(target);return;}
     if(target.hasAttribute('data-kga-account')){window.KGOpenAccountPage?.('register');return;}
-    if (target.dataset.countryFavorite) {
-      const code = target.dataset.countryFavorite;
-      const saved = !favorites().includes(code);
-      target.disabled=true;
-      try {
-        if(!saved && !await window.KGConfirmRemoval({kind:'bookmark',title:app.countryName(code)}))return;
-        const list=favorites();
-        const next=saved ? unique([...list,code]) : list.filter(item=>item!==code);
-        localStorage.setItem('kgCountryFavorites',JSON.stringify(next));
-        if(target.isConnected){
-          target.querySelector('.material-symbols-outlined').textContent=saved?'bookmark_added':'bookmark_add';
-          target.setAttribute('aria-label',favoriteLabel(saved));
-        }
-      } finally {if(target.isConnected)target.disabled=false;}
-      return;
-    }
-    if(target.dataset.countryShare){const code=target.dataset.countryShare,url=location.href.split('#')[0]+'#country-'+encodeURIComponent(code);if(navigator.share)navigator.share({title:app.countryName(code)+' · '+uiText('Moven'),url}).catch(()=>{});else navigator.clipboard?.writeText(url).then(()=>{target.textContent='✓';setTimeout(()=>{if(target.isConnected)target.textContent='↗'},1200)}).catch(()=>{});return;}
     if(target.dataset.countryFilter){state.filter=target.dataset.countryFilter;const feed=catalogueFeed(state.filter);feed.limit=20;if(state.statisticsStatus!=='ready' && state.statisticsStatus!=='local' && !feed.page && !feed.loading)fetchCataloguePage(state.filter);paintFilms(state.films,state.filter);return;}
     if(target.hasAttribute('data-load-more')){loadMore();return;}
     if(target.hasAttribute('data-atlas-scroll-map')){root.querySelector('.kgc-map')?.scrollIntoView({behavior:'smooth',block:'center'});return;}

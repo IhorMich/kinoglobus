@@ -337,6 +337,7 @@ async ({page,context}) => {
         let q = await page.evaluate(() => currentQuery());
 
         if (!q.countries?.includes("IT")) {
+            if (await page.locator("#explore-filters:not([open])").count()) await page.locator("#explore-filter-toggle").click();
             await clickCentered(
                 page.locator("#country-filter-button")
             );

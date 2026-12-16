@@ -75,7 +75,7 @@ async ({page,context}) => {
         await media(false);
 
         await expect(top).toBeVisible();
-        await expect(top).toContainText("Топ-1 всех времён");
+        await expect(top).toHaveAccessibleName("Топ-1 всех времён");
         await pressed(top,false);
 
         pass("Movie Top-1 initially available");
@@ -128,7 +128,7 @@ async ({page,context}) => {
 
         await clickCentered(tv);
         await media(true);
-        await expect(top).toContainText("Топ-1 сериалов");
+        await expect(top).toHaveAccessibleName("Топ-1 сериалов");
         await pressed(top,false);
 
         pass("TV starts with independent quick mode");

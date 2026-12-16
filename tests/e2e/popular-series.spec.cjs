@@ -47,6 +47,10 @@ test("FT-02.06 popular series sorting and recovery",
           url.pathname === "/3/discover/tv" &&
           !q.has("air_date.gte") &&
           !q.has("air_date.lte") &&
+          // HOME-AUDIT regression: do not classify service-rail requests as popular.
+          !q.has("with_watch_providers") &&
+          !q.has("watch_region") &&
+          !q.has("with_networks") &&
           (
             sort === "popularity.desc" ||
             sort === "first_air_date.desc" ||
@@ -183,6 +187,7 @@ test("FT-02.06 popular series sorting and recovery",
     const expected = rows.map(r => Number(r.id));
     const positions = ids.map(id => expected.indexOf(id));
 
+    console.log("POPULAR_ORDER_DIAGNOSTIC:", JSON.stringify({sort,ids,expected}));
     expect(positions.every(i => i >= 0)).toBe(true);
     expect(positions).toEqual(
       [...positions].sort((a,b) => a-b)
@@ -231,7 +236,7 @@ test("FT-02.06 popular series sorting and recovery",
       : "—";
 
     await expect(card.locator(".kg-sh-score"))
-      .toHaveText(score);
+      .toHaveText(new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 1, maximumFractionDigits: 1}).format(Number(score)));
 
     const counts = card.locator(".kg-sh-counts span");
 

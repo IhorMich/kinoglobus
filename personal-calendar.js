@@ -9,7 +9,7 @@
     bell:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0",
     movie:"M3 5h18v14H3zM3 9h18M7 5l3 4m4-4 3 4"
   };
-  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+  const icon = (name,classes="") => `<svg class="${classes}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const key = date => [date.getFullYear(),date.getMonth()+1,date.getDate()]
     .map(v => String(v).padStart(2,"0")).join("-");
@@ -69,6 +69,20 @@
     const still = image(row.still,"w300") || image(row.backdrop,"w780") || image(row.poster,"w342");
     const src = primary ? still : image(row.poster,"w185") || still;
     const index = releaseMap.push(row)-1;
+    const reminderActive = row.kind === "episode" &&
+      row.date >= key(new Date()) &&
+      !!window.KGReleaseFollow.calendarReminderState(
+        showFor(row),episodeFor(row)
+      ).active;
+
+    const reminderButton = () =>
+      `<button type="button"
+        data-mc-reminder="${index}"
+        aria-pressed="${reminderActive}"
+        aria-label="${label("Напомнить")}">
+        ${icon("bell")}
+      </button>`;
+
     const art = src ? `<img src="${esc(src)}" alt="" decoding="async">` : icon("movie");
     const card = `<button type="button" class="kg-mc-release-open" data-mc-release="${index}">
       <span class="kg-mc-art">${art}</span>
@@ -79,7 +93,9 @@
       ${primary ? `<footer><span>${icon("calendar")}${esc(format(fromKey(row.date),{day:"numeric",month:"long"}))}</span>
       ${row.runtime ? `<span>${label("{minutes} мин",{minutes:row.runtime})}</span>` : ""}
       ${row.kind === "episode" && row.date >= key(new Date()) ?
-        `<button type="button" data-mc-reminder="${index}">${icon("bell")}${label("Напомнить")}</button>` : ""}</footer>` : ""}
+        `${reminderButton()}` : ""}</footer>` :
+        row.kind === "episode" && row.date >= key(new Date()) ?
+        `<footer class="kg-mc-reminder-actions">${reminderButton()}</footer>` : ""}
     </article>`;
   }
 
@@ -88,6 +104,165 @@
       <span>${label("Релизы · {count}",{count:rows.length})}</span></header>
       ${rows.length ? rows.map((row,i)=>releaseCard(row,featured && i === 0)).join("") :
         `<p class="kg-mc-empty">${label("Релизов на эту дату нет.")}</p>`}</section>`;
+  }
+
+  function openSubscriptions(opener) {
+    const follow = window.KGReleaseFollow;
+    const alerts = window.KGReleaseAlerts;
+    const view = document.createElement("dialog");
+    view.id = "kg-subscriptions";
+    view.className = "kg-film-dialog kg-episode-page";
+    view.setAttribute("aria-labelledby","kg-subscriptions-title");
+    let type = follow.subscriptionItems().some(item=>item.kind !== "movie") ? "series" : "movie";
+    view.innerHTML = `<header class="kg-ep-header"><button type="button" data-mc-subscriptions-back
+      aria-label="${label("Назад")}">${icon("back","kg-ep-icon")}</button>
+      <h1 id="kg-subscriptions-title" tabindex="-1" autofocus>${label("Все подписки")}</h1></header>
+      <div class="kg-mc-switch kg-subscription-types" role="group" aria-labelledby="kg-subscriptions-title">
+        <button type="button" data-mc-subscription-type="movie" aria-controls="kg-mc-subscription-list"
+          aria-pressed="${type === "movie"}">${label("Фильмы")}</button>
+        <button type="button" data-mc-subscription-type="series" aria-controls="kg-mc-subscription-list"
+          aria-pressed="${type === "series"}">${label("Сериалы")}</button>
+      </div>
+      <main id="kg-mc-subscription-list"></main>`;
+    const list = view.querySelector("main");
+    const back = view.querySelector("[data-mc-subscriptions-back]");
+    const types = view.querySelectorAll("[data-mc-subscription-type]");
+    let expandedGroup = null;
+
+    const clockLabel = at => new Date(at).toLocaleTimeString(interfaceLanguage,{hour:"2-digit",minute:"2-digit"});
+    const dayLabel = row => {
+      if (!row?.date || !Number.isFinite(+fromKey(row.date))) return "";
+      const release = alerts.releaseMetadata?.(row);
+      const time = release?.precision === "exact" && Number.isFinite(release.at)
+        ? clockLabel(release.at) : "";
+      return [groupDate(row.date),time].filter(Boolean).join(" · ");
+    };
+    const episodeLabel = item => uiText("Сезон {season} · Эпизод {episode}",
+      {season:item.season,episode:item.number});
+    const itemLabel = item => item.kind === "episode" ? episodeLabel(item) : uiText("Сериал");
+    const reminderLabel = events => {
+      if (events.length > 1) return uiText("Активные напоминания: {count}",{count:events.length});
+      if (!events.length) return "";
+      const event = events[0];
+      if (event.timeContract === 2 && event.reminder?.mode === "date-relative") {
+        return uiText("Напоминание: {date}",{date:[
+          groupDate(key(new Date(event.at))),clockLabel(event.at)
+        ].join(" · ")});
+      }
+      const interval = {15:"За 15 минут",60:"За 1 час",120:"За 2 часа",1440:"За 1 день",10080:"За 1 неделю"};
+      return uiText(interval[event.lead] || (event.releasePrecision === "exact" ? "В момент выхода" : "В день выхода"));
+    };
+
+    function renderSubscriptions() {
+      const top = list.scrollTop;
+      const visible = new Set(follow.calendarItems().map(item=>item.key));
+      const items = follow.subscriptionItems()
+        .filter(item => (item.kind === "movie") === (type === "movie"))
+        .sort((a,b)=>String(a.title || "").localeCompare(String(b.title || ""),interfaceLanguage));
+      const groups = new Map();
+      for (const item of items) {
+        const id = item.kind === "movie" ? item.key : "tv:"+item.id;
+        if (!groups.has(id)) groups.set(id,[]);
+        groups.get(id).push(item);
+      }
+      const itemStatus = item => [
+        item.kind === "series" && item.ended ? uiText("Завершён") : "",
+        !visible.has(item.key) ? uiText("Вне календаря") : ""
+      ].filter(Boolean).join(" · ");
+      const settings = (item,title,content=icon("bell")) =>
+        `<button type="button" class="kg-subscription-settings" data-mc-subscription="${esc(item.key)}"
+          aria-haspopup="dialog" aria-label="${label("Настройки подписки {title}",{title})}">${content}</button>`;
+
+      list.innerHTML = [...groups].map(([id,entries])=>{
+        const item = entries[0];
+        const title = item.title || uiText("Без названия");
+        const poster = entries.map(row=>image(row.poster,"w185")).find(Boolean);
+        const dates = entries.flatMap(row=>row.kind === "series" ? row.dates || [] : [row])
+          .filter(row=>row.date >= key(new Date())).sort((a,b)=>a.date.localeCompare(b.date));
+        const latest = dates[0];
+        const episodeNumbers = latest ? [...new Set(dates.filter(row=>row.date===latest.date)
+          .map(row=>row.number).filter(Boolean))].sort((a,b)=>a-b) : [];
+        const episode = episodeNumbers.length > 1
+          ? uiText("Эпизоды {episodes}",{episodes:episodeNumbers.join(", ")})
+          : episodeNumbers.length === 1 ? uiText("Эпизод {episode}",{episode:episodeNumbers[0]})
+          : item.kind === "movie" ? uiText("Премьера фильма") : itemLabel(item);
+        const date = dayLabel(latest);
+        const mutedEpisodes = new Set(entries.filter(row=>row.kind === "episode" &&
+          row.settings?.releases === false).map(row=>row.key));
+        const scheduledEntries = entries.map(row=>row.kind === "series" && mutedEpisodes.size
+          ? {...row,dates:(row.dates || []).filter(episode=>
+              !mutedEpisodes.has(`episode:${row.id}:${episode.season}:${episode.number}`))}
+          : row);
+        const events = alerts.plannedEvents(scheduledEntries).slice(0,250);
+        const reminder = reminderLabel(events);
+        const status = [...new Set(entries.map(itemStatus).filter(Boolean))].join(" · ");
+        const isGroup = entries.length > 1;
+        const open = expandedGroup === id;
+        const control = isGroup
+          ? `<button type="button" class="kg-subscription-settings" data-mc-subscription-group="${esc(id)}"
+              aria-expanded="${open}" aria-label="${label("Настройки подписки {title}",{title})}">${icon("bell")}</button>`
+          : settings(item,title);
+        return `<article class="kg-subscription-card">
+          <div class="kg-subscription-card-body">
+            <div class="kg-subscription-poster">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : icon("movie")}</div>
+            <div class="kg-subscription-copy">
+              <h2>${esc(title)}</h2>
+              <p>${esc([episode,date].filter(Boolean).join(" · "))}</p>
+              ${reminder ? `<p class="kg-subscription-reminder">${icon("bell")}${esc(reminder)}</p>` : ""}
+              ${status ? `<p class="kg-subscription-status">${esc(status)}</p>` : ""}
+            </div>
+            ${control}
+          </div>
+          ${isGroup && open ? `<div class="kg-subscription-entries">${entries.map(row=>
+            settings(row,[title,itemLabel(row)].join(" · "),esc([itemLabel(row),itemStatus(row)].filter(Boolean).join(" · ")))
+          ).join("")}</div>` : ""}
+        </article>`;
+      }).join("") || `<p class="kg-mc-empty">${label("Нет сохранённых подписок")}</p>`;
+      list.scrollTop = top;
+    }
+
+    view.addEventListener("click",event=>{
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button === back) { view.close(); return; }
+      const {mcSubscriptionType:nextType,mcSubscriptionGroup:group,mcSubscription:id} = button.dataset;
+      if (nextType) {
+        if (nextType === type) return;
+        type = nextType;
+        for (const control of types) control.setAttribute("aria-pressed", control === button);
+        expandedGroup = null;
+        list.scrollTop = 0;
+        renderSubscriptions();
+        return;
+      }
+      const controls = selector => [...view.querySelectorAll(selector)];
+      const groupControl = key => controls("[data-mc-subscription-group]")
+        .find(node=>node.dataset.mcSubscriptionGroup===key);
+      if (group !== undefined) {
+        expandedGroup = expandedGroup === group ? null : group;
+        renderSubscriptions();
+        groupControl(group)?.focus({preventScroll:true});
+        return;
+      }
+      const item = follow.subscriptionItems().find(item=>item.key===id);
+      if (!item) return;
+      window.KGReleaseSettings.open(item,button,true);
+      document.querySelector("dialog.kg-release-settings[open]")?.addEventListener("close",()=>{
+        const entry = controls("[data-mc-subscription]").find(node=>node.dataset.mcSubscription===id);
+        (entry || groupControl(expandedGroup) || back).focus({preventScroll:true});
+      },{once:true});
+    });
+    const onChanged = () => renderSubscriptions();
+    view.addEventListener("close",()=>{
+      document.removeEventListener("kg:release-follows-change",onChanged);
+      view.remove();
+      const trigger = opener.isConnected ? opener : dialog?.querySelector("[data-mc-subscriptions]");
+      trigger?.focus({preventScroll:true});
+    },{once:true});
+    document.addEventListener("kg:release-follows-change",onChanged);
+    document.body.append(view);
+    renderSubscriptions();
+    view.showModal();
   }
 
   function render() {
@@ -114,11 +289,13 @@
       <button type="button" data-mc-scope="tracked" data-mc-focus="tracked" aria-pressed="${active}">${label("Мои отслеживаемые")}<small>${window.KGReleaseFollow.calendarItems().length}</small></button>
       <button type="button" data-mc-scope="all" data-mc-focus="all" aria-pressed="${!active}">${label("Все премьеры")}</button>
     </div>
+    ${active ? `<button type="button" class="kg-mc-expand" data-mc-subscriptions
+      data-mc-focus="subscriptions" aria-haspopup="dialog">${label("Все подписки")}${icon("next")}</button>` : ""}
     <section class="kg-mc-grid-panel" aria-label="${label("Календарь")}">
       <div class="kg-mc-grid-head"><h2>${esc(format(date,{month:"long",year:"numeric"}))}</h2><span>${label(expanded?"Месяц":"Неделя")}</span>
         <div><button type="button" data-mc-move="-1" data-mc-focus="previous" aria-label="${label(expanded?"Предыдущий месяц":"Предыдущая неделя")}">${icon("previous")}</button>
         <button type="button" data-mc-move="1" data-mc-focus="next" aria-label="${label(expanded?"Следующий месяц":"Следующая неделя")}">${icon("next")}</button></div></div>
-      <div class="kg-mc-grid">
+      <div id="kg-mc-grid" class="kg-mc-grid">
         ${Array.from({length:7},(_,i)=>`<span class="kg-mc-weekday">${esc(format(shift(first,i),{weekday:"short"}))}</span>`).join("")}
         ${Array.from({length:count},(_,i)=>{
           const day = shift(first,i), value = key(day);
@@ -127,7 +304,7 @@
             class="${day.getMonth() === date.getMonth() ? "" : "is-other-month"}">${day.getDate()}<span class="kg-mc-dots" aria-hidden="true">${[...(dates.get(value) || [])].map(kind=>`<i class="is-${kind}"></i>`).join("")}</span></button>`;
         }).join("")}
       </div>
-      <button type="button" class="kg-mc-expand" data-mc-expand data-mc-focus="expand" aria-expanded="${expanded}">
+      <button type="button" class="kg-mc-expand" data-mc-expand data-mc-focus="expand" aria-controls="kg-mc-grid" aria-expanded="${expanded}">
         ${icon(expanded?"up":"down")}${label(expanded?"Свернуть в 1 неделю":"Показать месяц")}</button>
     </section>
     <div class="kg-mc-chips" role="group" aria-label="${label("Фильтры")}">
@@ -197,7 +374,7 @@
     render();
   }
 
-  function open(date,{week=false}={}) {
+  function open(date,{week=false, opener}={}) {
     if (dialog?.open) return;
     const view = document.createElement("dialog");
     dialog = view;
@@ -232,6 +409,10 @@
       if (mcFilter !== undefined) { filter = mcFilter; render(); return; }
       if (button.hasAttribute("data-mc-expand")) { expanded = !expanded; render(); return; }
       if (button.hasAttribute("data-mc-more")) { loadMore(true); return; }
+      if (button.hasAttribute("data-mc-subscriptions")) {
+        openSubscriptions(button);
+        return;
+      }
       if (mcReminder !== undefined) {
         const row = releaseMap[mcReminder];
         if (row) window.KGSeriesCalendar.reminder({show:showFor(row),episode:episodeFor(row)},button);
@@ -244,13 +425,34 @@
         else window.KGFilmCard.openDialog(row.film || {id:row.id,title:row.title,release_date:row.date,poster_path:row.poster,adult:false},button);
       }
     });
-    view.addEventListener("close",()=>{view.remove();if(dialog===view)dialog=null;},{once:true});
+    view.addEventListener("close",()=>{
+      view.remove();
+      if (dialog === view) dialog = null;
+      const target = typeof opener === "function" ? opener() : opener;
+      if (target?.isConnected && target.getClientRects().length) target.focus({preventScroll:true});
+    },{once:true});
     document.body.append(view);
     view.showModal();
     render();
     window.KGReleaseFollow.refresh();
   }
 
-  document.addEventListener("kg:release-follows-change",()=>{if(scope === "tracked") render();});
+  document.addEventListener("kg:release-follows-change",()=>{
+    if (!dialog?.open) return;
+
+    if (scope === "tracked") render();
+
+    dialog.querySelectorAll("button[data-mc-reminder]").forEach(button=>{
+      const row = releaseMap[Number(button.dataset.mcReminder)];
+
+      if (!row || row.kind !== "episode") return;
+
+      const active = !!window.KGReleaseFollow.calendarReminderState(
+        showFor(row),episodeFor(row)
+      ).active;
+
+      button.setAttribute("aria-pressed",String(active));
+    });
+  });
   window.KGPersonalCalendar = {open,trackedRows};
 })();

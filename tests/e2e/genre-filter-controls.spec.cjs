@@ -78,6 +78,9 @@ async ({ page, context }) => {
         page.evaluate(() => currentQuery());
 
     async function openGenres() {
+        if (await page.locator("#explore-filters:not([open])").count()) {
+            await page.locator("#explore-filter-toggle").click();
+        }
         if (await panel.isHidden()) {
             await button.click();
         }

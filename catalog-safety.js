@@ -32,8 +32,9 @@ const movieCatalog = (() => {
   }
 
   function allowsTrailer(video) {
-    const name = String(video.name || '').normalize('NFKC');
-    return !explicitTitle.test(name) && !/\b(?:red[ -]band|uncensored|age[ -]restricted|adults?[ -]only)\b|\b18\s*\+|без цензуры/iu.test(name);
+    if (!video || video.adult === true) return false;
+    const name = String(video.name || '').normalize('NFKC').replace(/[\s\p{Pd}]+/gu, ' ');
+    return !explicitTitle.test(name) && !/\b(?:red band|uncensored|age restricted|adults? only)\b|\b18\s*\+|без цензуры/iu.test(name);
   }
 
   function savedFilm(record) {
@@ -126,7 +127,9 @@ const movieCatalog = (() => {
         if(/^discover\/(?:movie|tv)$/.test(endpoint)&&['vote_average.desc','vote_count.desc'].includes(url.searchParams.get('sort_by'))){
           const rows=Array.isArray(normalized.results)?normalized.results:[],ratings=rows.map(f=>Number(f?.vote_average)),votes=rows.map(f=>Number(f?.vote_count));
           const valid=Array.isArray(normalized.results)&&ratings.every(r=>Number.isFinite(r)&&r>=0&&r<=10)&&votes.every(v=>Number.isInteger(v)&&v>=0);
-          result._kgRankingPage={count:rows.length,valid,rMin:ratings.length?Math.min(...ratings):null,rMax:ratings.length?Math.max(...ratings):null,vMax:votes.length?Math.max(...votes):null,ratingDescending:valid&&ratings.every((r,i)=>!i||r<=ratings[i-1]),votesDescending:valid&&votes.every((v,i)=>!i||v<=votes[i-1])};
+          const ids=rows.map(f=>Number(f?.id));
+          const uniqueIds=ids.every(id=>Number.isSafeInteger(id)&&id>0)&&new Set(ids).size===ids.length;
+          result._kgRankingPage={count:rows.length,valid,uniqueIds,rMin:ratings.length?Math.min(...ratings):null,rMax:ratings.length?Math.max(...ratings):null,vMax:votes.length?Math.max(...votes):null,ratingDescending:valid&&ratings.every((r,i)=>!i||r<=ratings[i-1]),votesDescending:valid&&votes.every((v,i)=>!i||v<=votes[i-1])};
         }
         return result;
       }

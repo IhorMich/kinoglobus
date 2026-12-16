@@ -67,7 +67,8 @@ test("FT-02.10 European palette scroll restoration",
     }
   }, API_KEY);
 
-  const initialDate = new Date("2026-12-02T12:00:00Z");
+  const editorial=require("../../daily-editorial.js");
+  const initialDate = new Date("2026-12-10T12:00:00Z");
   await page.clock.setFixedTime(initialDate);
 
   const feature = page.locator("#kg-home-feature");
@@ -76,8 +77,8 @@ test("FT-02.10 European palette scroll restoration",
     '[data-home-act="open"]'
   );
 
-  const retry = feature.locator(
-    '[data-home-act="retry"]'
+  const retry = page.locator(
+    '#kg-home-europe [data-home-act="retry"]'
   );
 
   async function openHome() {
@@ -115,7 +116,14 @@ test("FT-02.10 European palette scroll restoration",
 
   async function verifyDaily(date, films) {
     const number = dayNumber(date);
-    const expected = films[(number-1)%films.length];
+    const expected = editorial.get("movie",date);
+    expect(expected).not.toBeNull();
+
+    expect(expected.id).toBe(
+      date.toISOString().slice(0,10)==="2026-12-10"
+        ?15774
+        :639933
+    );
 
     await expect(open).toHaveAttribute(
       "data-id", String(expected.id),
@@ -132,16 +140,22 @@ test("FT-02.10 European palette scroll restoration",
 
   await openHome();
 
+  await page.locator("#kg-home-europe").scrollIntoViewIfNeeded();
   await expect(retry).toBeVisible({
     timeout:60000
   });
 
-  await expect(feature.locator('[role="status"]'))
-    .not.toHaveText("");
+  await expect(page.locator(
+    '#kg-home-europe [role="status"]'
+  )).not.toHaveText("");
 
-  await expect(open).toHaveCount(0);
+  await expect(open).toBeVisible();
 
-  console.log("PASS: Editorial network failure");
+  await expect(open).toHaveAttribute(
+    "data-id","15774"
+  );
+
+  console.log("PASS: Calendar survives European palette network failure");
 
   failure = false;
 
@@ -159,7 +173,11 @@ test("FT-02.10 European palette scroll restoration",
 
   await expect(retry).toHaveCount(0);
 
-  console.log("PASS: Retry restores daily choice");
+  await expect(open).toHaveAttribute(
+    "data-id","15774"
+  );
+
+  console.log("PASS: Retry restores European palette without changing daily movie");
 
   const successfulRequests = requests.slice(before);
 
@@ -172,6 +190,11 @@ test("FT-02.10 European palette scroll restoration",
   }
 
   console.log("PASS: Editorial request parameters");
+
+  await expect.poll(async()=>{
+    const current=await readCache();
+    return current?.films?.length||0;
+  },{timeout:60000}).toBeGreaterThan(1);
 
   const cache = await readCache();
 
@@ -198,12 +221,12 @@ test("FT-02.10 European palette scroll restoration",
     initialDate, cache.films
   );
 
-  console.log("PASS: Exact daily rotation and programme number");
+  console.log("PASS: Exact approved editorial date and programme number");
 
   await expect(feature.locator("h3")).not.toHaveText("");
 
   await expect(feature.getByText(
-    `★ ${Number(first.vote_average).toFixed(1)}`,
+    `★ ${new Intl.NumberFormat("ru-RU", {minimumFractionDigits:1, maximumFractionDigits:1}).format(Number(first.vote_average))}`,
     {exact:true}
   )).toBeVisible();
 
@@ -226,7 +249,6 @@ test("FT-02.10 European palette scroll restoration",
   expect(new Set(paletteIds).size).toBe(paletteIds.length);
 
   console.log("PASS: No daily film duplicate in European palette");
-
 
   const rail = page.locator("#kg-home-europe");
   const cards = rail.locator("[data-home-meta]");

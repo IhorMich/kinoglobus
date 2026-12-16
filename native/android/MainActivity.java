@@ -1,6 +1,7 @@
 package com.movenexplore.app;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.os.SystemClock;
 import android.graphics.Color;
 import androidx.activity.OnBackPressedCallback;
@@ -57,6 +58,12 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        if (intent != null) setIntent(intent);
+        super.onNewIntent(intent);
     }
 
     private void configureEdgeToEdge() {

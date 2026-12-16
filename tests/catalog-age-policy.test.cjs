@@ -35,3 +35,14 @@ test("FT-10.02 Video age markers are normalized without interpreting a year as a
         assert.equal(policy.allowsTrailer({name}), true, name);
     }
 });
+
+test("FT-10.02 Video classification takes precedence over a neutral title", () => {
+    assert.equal(policy.allowsTrailer({name: "Official trailer", adult: true}), false);
+    assert.equal(policy.allowsTrailer({name: "Official trailer", adult: false}), true);
+});
+
+test("FT-10.02 Video warnings survive typographic dashes and repeated whitespace", () => {
+    for (const name of ["Red‑band trailer", "Age–restricted", "Adults  only", "Без   цензуры"]) {
+        assert.equal(policy.allowsTrailer({name, adult: false}), false, name);
+    }
+});

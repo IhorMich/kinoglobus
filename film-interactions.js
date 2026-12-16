@@ -498,7 +498,7 @@
     root.addEventListener("click",event=>{
       const photo=event.target.closest("[data-kg-person-photo]"),section=photo&&root.querySelector("[data-kg-person-photos]");
       if(!photo||!section?._kgPhotos)return;
-      window.KGFilmCard?.openLightbox?.(section._kgPhotos.map(path=>({img:image(path,"h632")})),Number(photo.dataset.kgPersonPhoto));
+      window.KGFilmCard?.openLightbox?.(section._kgPhotos.map(path=>({img:image(path,"h632")})),Number(photo.dataset.kgPersonPhoto),photo);
     });
     const current=()=>root.isConnected&&root.open&&request===personOpenRequest;
     const meta=(selector,value)=>{const element=root.querySelector(selector);element.textContent=value;element.hidden=!value;};

@@ -70,6 +70,10 @@ test("FT-07.03 Series and episode subscriptions retain settings across refresh e
 
     async function openSeries() {
         await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
+        await expect(page.locator("html")).not.toHaveClass(
+            /(?:^|\s)kg-launch-pending(?:\s|$)/,
+            {timeout:15000}
+        );
         await page.locator("[data-kg-search-open]:visible").first().click();
         const search = page.locator("#kg-global-search");
         await search.locator('input[type="search"]').fill(TITLE);
@@ -79,28 +83,152 @@ test("FT-07.03 Series and episode subscriptions retain settings across refresh e
         await expect(card.locator('[data-series-episode="1:1"]')).toBeVisible();
     }
 
-    async function saveFollow(button, lead) {
+    async function saveFollow(button, option, time) {
         await expect(button).toHaveAttribute("aria-pressed", "false");
         await button.click();
+
         await expect(settings).toBeVisible();
-        const option = settings.locator(`input[name="lead"][value="${lead}"]`);
-        await option.locator("..").click();
-        await expect(option).toBeChecked();
-        await settings.locator('button[type="submit"]').click();
+
+        await expect(
+            settings.locator(".kg-rs-state")
+        ).toHaveCount(0);
+
+        await expect(settings).not.toContainText(
+            "Премьеры и трейлеры этого проекта"
+        );
+
+        await expect(
+            settings.locator(".kg-rs-leads")
+        ).not.toContainText(
+            "Выберите время напоминания"
+        );
+
+        const radios = settings.locator(
+            'input[name="reminder-option"]'
+        );
+
+        const ids = await radios.evaluateAll(
+            nodes=>nodes.map(node=>node.value)
+        );
+
+        expect(ids).toContain("release-day");
+        expect(ids).toContain("previous-day");
+
+        expect(ids).not.toContain("before-15");
+        expect(ids).not.toContain("before-60");
+        expect(ids).not.toContain("before-120");
+        expect(ids).not.toContain("at-release");
+
+        const selected = settings.locator(
+            `input[name="reminder-option"][value="${option}"]`
+        );
+
+        await selected.locator("..").click();
+        await expect(selected).toBeChecked();
+
+        const clock = settings.locator(
+            'input[name="reminder-clock"]'
+        );
+
+        await expect(clock).toBeVisible();
+        await clock.fill(time);
+
+        await expect(clock).toHaveValue(time);
+
+        const labels = await settings.locator(
+            ".kg-rs-leads strong"
+        ).evaluateAll(nodes=>nodes.map(node=>({
+            text:node.textContent,
+            size:parseFloat(
+                getComputedStyle(node).fontSize
+            )
+        })));
+
+        expect(labels.length).toBeGreaterThanOrEqual(2);
+
+        for (const label of labels) {
+            expect(label.size).toBeGreaterThanOrEqual(15);
+        }
+
+        console.log("FOLLOW_TYPOGRAPHY:",JSON.stringify(labels));
+
+        await settings.locator(
+            'button[type="submit"]'
+        ).click();
+
+        const saved = settings.locator(
+            ".kg-rs-saved-reminder"
+        );
+
+        await expect(saved).toBeVisible();
+
+        await expect(saved).toContainText(
+            "Напоминание установлено"
+        );
+
+        await expect(saved).toContainText(time);
+
+        const done = saved.locator("[data-rs-done]");
+        const edit = saved.locator("[data-rs-change-time]");
+
+        for (const control of [done,edit]) {
+            await expect(control).toBeVisible();
+
+            const dimensions = await control.evaluate(node=>{
+                const rect=node.getBoundingClientRect();
+                return {
+                    width:rect.width,
+                    height:rect.height
+                };
+            });
+
+            expect(dimensions.height).toBeGreaterThanOrEqual(44);
+            expect(dimensions.width).toBeGreaterThanOrEqual(200);
+        }
+
+        console.log("PASS: Unified confirmation and readable controls");
+
+        const beforeEdit = await records();
+
+        await edit.click();
+
+        await expect(settings).toBeVisible();
+
+        await expect(
+            settings.locator(
+                'input[name="reminder-clock"]'
+            )
+        ).toHaveValue(time);
+
+        await expect(
+            settings.locator(
+                `input[name="reminder-option"][value="${option}"]`
+            )
+        ).toBeChecked();
+
+        expect(await records()).toEqual(beforeEdit);
+
+        await settings.locator("[data-rs-close]").click();
+
         await expect(settings).toHaveCount(0);
-        await expect(button).toHaveAttribute("aria-pressed", "true");
+
+        await expect(button).toHaveAttribute(
+            "aria-pressed","true"
+        );
+
+        console.log("PASS: Edit restores saved reminder without duplicate subscription");
     }
 
     expect((await page.goto("/", {waitUntil: "domcontentloaded"})).status()).toBe(200);
     await openSeries();
-    await saveFollow(seriesButton, 1440);
+    await saveFollow(seriesButton, "previous-day", "18:45");
     await card.locator('[data-series-episode="1:1"]').click();
-    await saveFollow(episodeButton, 120);
+    await saveFollow(episodeButton, "release-day", "20:35");
     const initial = await records();
     expect(Object.keys(initial).sort()).toEqual([EPISODE, SERIES].sort());
     expect(initial[SERIES]).toMatchObject({kind: "series", dates: [{season: 1, number: 1, date: DATE}],
-        settings: {releases: true, includeCalendar: true, lead: 1440}});
-    expect(initial[EPISODE]).toMatchObject({kind: "episode", date: DATE, settings: {releases: true, includeCalendar: true, lead: 120}});
+        settings: {releases: true, includeCalendar: true, lead: 1440, reminder:{mode:"date-relative",daysBefore:1,time:"18:45"}}});
+    expect(initial[EPISODE]).toMatchObject({kind: "episode", date: DATE, settings: {releases: true, includeCalendar: true, lead: 0, reminder:{mode:"date-relative",daysBefore:0,time:"20:35"}}});
     console.log("PASS: Real follow buttons save independent series and episode subscriptions with different settings");
 
     phase = "unavailable";
@@ -121,11 +249,29 @@ test("FT-07.03 Series and episode subscriptions retain settings across refresh e
 
     await openSeries();
     await seriesButton.click();
-    await expect(confirm).toContainText("Перестать следить?");
-    await confirm.locator("[data-removal-cancel]").click();
-    await expect(seriesButton).toHaveAttribute("aria-pressed", "true");
+
+    await expect(settings).toBeVisible();
+    await expect(confirm).toHaveCount(0);
+
+    await expect(settings.locator(
+        'input[name="reminder-clock"]'
+    )).toHaveValue("18:45");
+
+    await settings.locator("[data-rs-close]").click();
+
+    await expect(seriesButton).toHaveAttribute(
+        "aria-pressed","true"
+    );
+
+    expect(await records()).toEqual(moved);
+
+    console.log("PASS: Active bell opens settings directly");
+
     await seriesButton.click();
-    await confirm.locator("[data-removal-confirm]").click();
+    await expect(settings).toBeVisible();
+
+    await settings.locator("[data-rs-remove]").click();
+    await expect(settings).toHaveCount(0);
     await expect(seriesButton).toHaveAttribute("aria-pressed", "false");
     expect(await records()).toEqual({[EPISODE]: moved[EPISODE]});
     await page.reload({waitUntil: "domcontentloaded"});
@@ -133,7 +279,55 @@ test("FT-07.03 Series and episode subscriptions retain settings across refresh e
     await expect(seriesButton).toHaveAttribute("aria-pressed", "false");
     await card.locator('[data-series-episode="1:1"]').click();
     await expect(episodeButton).toHaveAttribute("aria-pressed", "true");
-    expect(await records()).toEqual({[EPISODE]: moved[EPISODE]});
+    const finalRecords = await records();
+
+    // Explicit null and an absent field both represent
+    // unavailable exact release metadata.
+    // All remaining subscription fields must match.
+
+    expect(Object.keys(finalRecords)).toEqual([EPISODE]);
+
+    expect(
+        moved[EPISODE].releaseMetadata ?? null
+    ).toBeNull();
+
+    expect(
+        finalRecords[EPISODE].releaseMetadata ?? null
+    ).toBeNull();
+
+    expect(await page.evaluate(key=>{
+        const records=JSON.parse(
+            localStorage.getItem("kg.releaseFollows.v1")
+        );
+
+        return window.KGReminderOptions.hasExactTime(
+            records[key].releaseMetadata
+        );
+    },EPISODE)).toBe(false);
+
+    const normalized = record => ({
+        ...record,
+        releaseMetadata:record.releaseMetadata ?? null
+    });
+
+    expect(
+        normalized(finalRecords[EPISODE])
+    ).toEqual(
+        normalized(moved[EPISODE])
+    );
+
+    expect(finalRecords[EPISODE].settings)
+        .toEqual(moved[EPISODE].settings);
+
+    expect(finalRecords[EPISODE].followedAt)
+        .toBe(moved[EPISODE].followedAt);
+
+    expect(finalRecords[EPISODE].date)
+        .toBe(MOVED);
+
+    console.log("PASS: Missing and null metadata represent unknown exact time");
+    console.log("PASS: All remaining episode fields preserved after reload");
+
     expect(errors).toEqual([]);
     console.log("PASS: Confirmed series removal leaves the episode subscription active after reload");
 });

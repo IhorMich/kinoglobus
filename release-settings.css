@@ -84,3 +84,264 @@
 .kg-rs-remove,.kg-rs-error { color: rgb(var(--kg-error)); }
 .kg-rs-error { margin: 0; }
 .kg-rs-error:empty { display: none; }
+
+
+/* FT-12.06.13.2 reminder settings controls */
+
+dialog.kg-release-settings [data-rs-clock]:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  min-width:0;
+  padding:10px 12px;
+  border-radius:12px;
+  background:rgb(var(--kg-surface-container));
+  color:rgb(var(--kg-on-surface));
+  font:600 13px/1.4 var(--kg-font-interface);
+}
+
+dialog.kg-release-settings [data-rs-clock]
+  input[type="time"] {
+  box-sizing:border-box;
+  min-width:110px;
+  max-width:100%;
+  min-height:44px;
+  padding:6px 10px;
+  border:1px solid rgb(var(--kg-outline)/.35);
+  border-radius:10px;
+  background:rgb(var(--kg-surface-container-low));
+  color:rgb(var(--kg-on-surface));
+  font:600 16px/1.3 var(--kg-font-interface);
+  font-variant-numeric:tabular-nums;
+}
+
+dialog.kg-release-settings [data-rs-clock][hidden],
+dialog.kg-release-settings .kg-reminder-permission[hidden],
+dialog.kg-release-settings .kg-reminder-permission button[hidden] {
+  display:none !important;
+}
+
+dialog.kg-release-settings .kg-reminder-permission {
+  box-sizing:border-box;
+  display:grid;
+  gap:8px;
+  width:100%;
+  min-width:0;
+  padding:10px 12px;
+  border:1px solid rgb(var(--kg-outline)/.24);
+  border-radius:12px;
+  background:rgb(var(--kg-surface-container));
+  color:rgb(var(--kg-on-surface));
+}
+
+dialog.kg-release-settings .kg-reminder-permission p {
+  margin:0;
+  font:400 12px/1.45 var(--kg-font-interface);
+  color:inherit;
+  overflow-wrap:anywhere;
+}
+
+dialog.kg-release-settings .kg-reminder-permission
+  button[data-request-exact-alarm]:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:100%;
+  height:auto;
+  min-height:44px;
+  padding:8px 10px;
+  border:0;
+  border-radius:10px;
+  background:var(--kg-primary-button-fill);
+  color:rgb(var(--kg-primary-button-ink,var(--kg-on-primary)));
+  font:600 13px/1.35 var(--kg-font-interface);
+  white-space:normal;
+}
+
+
+/* FT-12.06: unified follow typography. */
+
+.kg-release-settings .kg-rs-copy small:empty,
+.kg-release-settings .kg-rs-leads small:empty {
+  display: none;
+}
+
+.kg-release-settings .kg-rs-toggle {
+  min-height: 46px;
+  padding: 8px 10px;
+}
+
+.kg-release-settings .kg-rs-copy strong {
+  font-size: 15px !important;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.kg-release-settings .kg-rs-leads {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+
+.kg-release-settings .kg-rs-leads label {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 64px;
+  height: auto;
+  padding: 10px 8px;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid rgb(var(--kg-outline-variant));
+  border-radius: 12px;
+}
+
+.kg-release-settings .kg-rs-leads label:has(input:checked) {
+  border-color: rgb(var(--kg-primary-container));
+  background: rgb(var(--kg-primary-container) / .16);
+}
+
+.kg-release-settings .kg-rs-leads label span {
+  min-width: 0;
+  flex: 1;
+}
+
+.kg-release-settings .kg-rs-leads label strong {
+  font-size: 15px !important;
+  line-height: 1.3;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.kg-release-settings .kg-rs-leads input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.kg-release-settings .kg-rs-leads label:focus-within {
+  outline: 2px solid rgb(var(--kg-primary));
+  outline-offset: 2px;
+}
+
+.kg-release-settings .kg-rs-secondary,
+.kg-release-settings .kg-rs-save,
+.kg-release-settings .kg-rs-remove {
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+/* FT-12.06: follow confirmation uses calendar reminder design. */
+
+.kg-release-settings .kg-rs-scroll[hidden] {
+  display: none !important;
+}
+
+.kg-release-settings .kg-rs-saved-reminder {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 18px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-confirm {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 20px 16px;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-confirm h2 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-confirm > p {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-success-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-success-icon i svg {
+  width: 14px;
+  height: 14px;
+}
+
+.kg-release-settings .kg-rs-saved-poster {
+  flex: none;
+  width: 52px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.kg-release-settings .kg-rs-saved-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-summary strong {
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-summary span {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-summary span svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-confirm > button {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 44px !important;
+  height: auto !important;
+  border-radius: 12px;
+  padding: 10px 12px !important;
+  font-size: 15px !important;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-primary {
+  background: var(--kg-primary-button-fill) !important;
+  color: rgb(var(--kg-primary-button-ink, var(--kg-on-primary))) !important;
+}
+
+.kg-release-settings .kg-rs-saved-reminder .kg-rm-secondary {
+  background: var(--kg-secondary-button-fill) !important;
+  color: rgb(var(--kg-secondary-button-ink)) !important;
+}
+
+.kg-release-settings .kg-rs-saved-reminder button svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}

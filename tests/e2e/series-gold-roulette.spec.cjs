@@ -401,6 +401,8 @@ test("FT-04.09 Gold TV roulette",async({
     await expect(winner).toBeVisible({
       timeout:20000
     });
+    await expect(winner.locator(".kg-sh-darkness")).toHaveCount(0);
+    await expect(winner.locator(".kg-sh-hero-shade")).toBeVisible();
 
     const id=Number(await winner.getAttribute(
       "data-selected-film"

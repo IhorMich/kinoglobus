@@ -75,12 +75,12 @@ async function openMovie({page, context}, images) {
 
 async function expectSlide(lightbox, position, total, size, name) {
     await expect(lightbox.locator(".kg-extras-count")).toHaveText(`${position} / ${total}`);
-    const slide = lightbox.locator(".kg-extras-stage img");
+    const slide = lightbox.locator(".kg-extras-slide[aria-current] img");
     await expect(slide).toHaveAttribute("src", `${IMAGE_ORIGIN}/t/p/${size}/ft0502-${name}.svg`);
     await expect.poll(() => slide.evaluate(element => element.naturalWidth)).toBe(32);
 }
 
-test("FT-05.02.1 Movie gallery counts, image ordering and lightbox round trip", async ({page, context}) => {
+test("FT-05.02.1 Movie gallery counts, image ordering and lightbox round trip", async ({page, context, browserName}, testInfo) => {
     const stills = Array.from({length: 24}, (_, index) => image(`shot-${index + 1}`));
     const {card, gallery, errors} = await openMovie({page, context}, {
         backdrops: [image("shot-en", "en"), null, {}, ...stills],
@@ -103,21 +103,47 @@ test("FT-05.02.1 Movie gallery counts, image ordering and lightbox round trip", 
     const lightbox = page.locator("dialog.kg-extras-lightbox[open]");
     await thumb.first().click();
     await expect(lightbox).toBeVisible();
+    await expect(lightbox.locator("[data-lb-prev], [data-lb-next]")).toHaveCount(0);
+    await expect(lightbox.locator('[data-lb-close] svg[aria-hidden="true"]')).toBeVisible();
     await expectSlide(lightbox, 1, 24, "w1280", "shot-1");
-    await lightbox.locator("[data-lb-prev]").click();
-    await expectSlide(lightbox, 24, 24, "w1280", "shot-24");
-    await lightbox.locator("[data-lb-next]").click();
-    await expectSlide(lightbox, 1, 24, "w1280", "shot-1");
-    await page.keyboard.press("ArrowRight");
+    const track = lightbox.locator(".kg-extras-photo-track");
+    if (browserName === "chromium" && testInfo.project.use.hasTouch) {
+        const cdp = await context.newCDPSession(page);
+        try {
+            const box = await track.boundingBox();
+            const y = Math.round(box.y + box.height / 2);
+            const start = Math.round(box.x + box.width * .9);
+            const end = Math.round(box.x + box.width * .1);
+            await cdp.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:[{x:start,y}]});
+            for (let step = 1; step <= 12; step++) {
+                const x = Math.round(start + (end - start) * step / 12);
+                await cdp.send("Input.dispatchTouchEvent", {type:"touchMove", touchPoints:[{x,y}]});
+            }
+            await cdp.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
+        } finally {
+            await cdp.detach();
+        }
+    } else if (!testInfo.project.use.hasTouch) {
+        await track.hover();
+        await page.mouse.wheel(await track.evaluate(element => element.clientWidth), 0);
+    } else {
+        await track.evaluate(element => { element.scrollLeft = element.clientWidth * .8; });
+    }
     await expectSlide(lightbox, 2, 24, "w1280", "shot-2");
+    await expect.poll(() => track.evaluate(element => Math.abs(element.scrollLeft - element.clientWidth))).toBeLessThan(2);
     await page.keyboard.press("ArrowLeft");
     await expectSlide(lightbox, 1, 24, "w1280", "shot-1");
-    reportCheck("Button and keyboard navigation wrap correctly with matching image and counter");
+    await page.keyboard.press("ArrowLeft");
+    await expectSlide(lightbox, 24, 24, "w1280", "shot-24");
+    await page.keyboard.press("ArrowRight");
+    await expectSlide(lightbox, 1, 24, "w1280", "shot-1");
+    reportCheck("Horizontal scrolling snaps to the next photo and keyboard navigation matches the counter");
 
     await page.keyboard.press("Escape");
     await expect(page.locator(".kg-extras-lightbox")).toHaveCount(0);
     await expect(card).toBeVisible();
     await expect(tab("shots")).toHaveAttribute("aria-selected", "true");
+    await expect(thumb.first()).toBeFocused();
 
     await tab("posters").click();
     await expect(tab("posters")).toHaveAttribute("aria-selected", "true");

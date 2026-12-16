@@ -96,7 +96,7 @@ async function setup({page, context}, {images = {}, related = () => reply({resul
 
 async function expectSlide(lightbox, position, total, size, name) {
     await expect(lightbox.locator(".kg-extras-count")).toHaveText(`${position} / ${total}`);
-    const slide = lightbox.locator(".kg-extras-stage img");
+    const slide = lightbox.locator(".kg-extras-slide[aria-current] img");
     await expect(slide).toHaveAttribute("src", `${IMAGE_ORIGIN}/t/p/${size}/ft05033-${name}.svg`);
     await expect.poll(() => slide.evaluate(element => element.naturalWidth)).toBe(32);
 }
@@ -382,7 +382,7 @@ for(const cfg of posterCases){
         await expect(selectedThumb).toHaveCount(1);
         await selectedThumb.click();
 
-        const slide=ui.lightbox.locator(".kg-extras-stage img");
+        const slide=ui.lightbox.locator(".kg-extras-slide[aria-current] img");
 
         await expect(slide).toBeVisible();
 

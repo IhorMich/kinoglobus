@@ -15,6 +15,12 @@ test("FT-02.09 Series feed pagination", async ({
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
 
+  // Keep the legacy episode fixtures inside
+  // the tested release window regardless of real date.
+  await page.clock.setFixedTime(
+    new Date("2026-11-27T12:00:00Z")
+  );
+
   await installHttpMock(context);
 
   await context.addInitScript(key => {
@@ -68,12 +74,34 @@ test("FT-02.09 Series feed pagination", async ({
 
     const before = await identities();
 
+    if(name==="schedule"){
+
+      const date=await page.evaluate(
+        ()=>new Date().toISOString().slice(0,10)
+      );
+
+      expect(date).toBe("2026-11-27");
+
+      console.log("FIXTURE_CLOCK:",date);
+
+      console.log(
+        "SCHEDULE_IDENTITIES:",
+        JSON.stringify(
+          before.map(row=>row.open)
+        )
+      );
+
+      console.log(
+        "PASS: Schedule fixture date preserved"
+      );
+    }
+
     console.log("FEED:", name);
     console.log("INITIAL:", JSON.stringify(before));
     console.log("INITIAL_COUNT:", before.length);
     console.log("MORE_COUNT:", await more.count());
 
-    expect(before.length).toBeLessThanOrEqual(6);
+    expect(before.length).toBeLessThanOrEqual(name === "top" ? 8 : 6);
 
     if (await more.count()) {
       await expect(more).toBeEnabled({

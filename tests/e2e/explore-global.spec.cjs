@@ -409,6 +409,16 @@ async ({page,context}) => {
 
         pass("Globe spinning during active Explore request");
 
+        const country = page.locator("#hero-country-name");
+        const flag = page.locator("#hero-country-flag img[data-flag-code]");
+        await expect(country).toBeVisible();
+        await expect(country).toBeInViewport({ratio:0.9});
+        await expect(flag).toBeInViewport({ratio:0.9});
+        await expect.poll(() => flag.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+        const firstCountry = await country.textContent();
+        await expect(country).not.toHaveText(firstCountry);
+        expect(details.length).toBe(0);
+
         release();
 
         console.log(

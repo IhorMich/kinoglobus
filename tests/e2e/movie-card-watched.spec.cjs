@@ -310,17 +310,17 @@ async ({page, context}) => {
         if (value) {
             await expect(icon.locator("path").first())
                 .toHaveAttribute(
-                    "d", "M21 12a9 9 0 1 1-5.5-8.3"
+                    "d", "M12 2 A10 10 0 1 1 12 22 A10 10 0 1 1 12 2 Z"
                 );
         } else {
             await expect(icon.locator("circle"))
-                .toHaveAttribute("r", "9");
+                .toHaveAttribute("r", "10");
         }
 
         await expect(icon.locator("path").last())
             .toHaveAttribute(
                 "d",
-                value ? "m8 11 4 4 9-9" : "m8 12 3 3 5-6"
+                value ? "M6.5 12 L10.5 16 L17.5 8.5" : "M6.5 12 L10.5 16 L17.5 8.5"
             );
 
         console.log(

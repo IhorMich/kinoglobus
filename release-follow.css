@@ -35,3 +35,30 @@ body > .kg-release-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 82px)
 .kg-home-release-card > [data-follow-compact] {
   position: absolute; inset-inline-end: 6px; inset-block-start: 6px;
 }
+
+
+/* FT-12.06: compact follow bell state. */
+
+button.kg-release-follow[data-follow-compact] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: rgb(var(--kg-on-surface-variant)) !important;
+}
+
+button.kg-release-follow[data-follow-compact][aria-pressed="true"] {
+  background: transparent !important;
+  color: rgb(var(--kg-primary-container)) !important;
+}
+
+button.kg-release-follow[data-follow-compact] svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+button.kg-release-follow[data-follow-compact][aria-pressed="true"] svg {
+  fill: currentColor;
+}

@@ -43,6 +43,9 @@ test("FT-02.09 complete TV pagination", async ({
           const q = url.searchParams;
           const pageNumber = Number(q.get("page") || 1);
 
+          const keys = new Set(["api_key","language","include_adult","sort_by","vote_count.gte","page","air_date.gte","air_date.lte"]);
+          if ([...q.keys()].some(key => !keys.has(key))) return result;
+          if (q.get("sort_by") === "vote_average.desc" && q.get("vote_count.gte") !== "200") return result;
           const kind = q.has("air_date.gte")
             ? (q.get("air_date.gte") ===
                new Date().toISOString().slice(0,10)
@@ -144,6 +147,7 @@ test("FT-02.09 complete TV pagination", async ({
   await expect(hub).not.toHaveAttribute(
     "aria-busy","true",{timeout:60000}
   );
+  expect(requests.filter(({kind}) => kind === "schedule")).toHaveLength(0);
 
   for (const kind of [
     "top","premieres","popular","schedule"
@@ -175,32 +179,35 @@ test("FT-02.09 complete TV pagination", async ({
       );
     };
 
-    await expect(cards).toHaveCount(6,{
+    const initialCount = kind === "top" ? 8 : 6;
+    const expandedCount = initialCount + 6;
+    if (kind === "schedule") await feed.scrollIntoViewIfNeeded();
+    await expect(cards).toHaveCount(initialCount,{
       timeout:30000
     });
 
     const initial = await actualRawIds();
 
-    expect(new Set(initial).size).toBe(6);
+    expect(new Set(initial).size).toBe(initialCount);
     expect(initial.every(id=>ids.includes(id)))
       .toBe(true);
 
-    console.log("PASS: Six unique initial cards",kind);
+    console.log("PASS: Exact initial unique cards",kind,initialCount);
 
     await expect(more).toBeEnabled();
 
     await more.click();
 
-    await expect(cards).toHaveCount(12,{
+    await expect(cards).toHaveCount(expandedCount,{
       timeout:30000
     });
 
     const expanded = await actualRawIds();
 
-    expect(expanded.slice(0,6)).toEqual(initial);
-    expect(new Set(expanded).size).toBe(12);
+    expect(expanded.slice(0,initialCount)).toEqual(initial);
+    expect(new Set(expanded).size).toBe(expandedCount);
 
-    console.log("PASS: Expansion 6 to 12",kind);
+    console.log("PASS: Six-card expansion",kind,initialCount,expandedCount);
     console.log("PASS: Initial order preserved",kind);
 
     await expect(more).toBeEnabled();
@@ -221,7 +228,7 @@ test("FT-02.09 complete TV pagination", async ({
     console.log("PASS: Exact 17 unique identities",kind);
 
     if (kind !== "schedule") {
-      expect(complete.slice(0,12)).toEqual(expanded);
+      expect(complete.slice(0,expandedCount)).toEqual(expanded);
       console.log("PASS: Expanded order preserved",kind);
     } else {
       expect(expanded.every(id=>complete.includes(id)))

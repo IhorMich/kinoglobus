@@ -93,3 +93,10 @@
     animation:none;
   }
 }
+
+
+/* FT-12.06.15.14: fit the available episode actions. */
+.kg-episode-page .kg-ep-actions:not(:has(> [data-kg-follow])) {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  width: min(100%,156px);
+}

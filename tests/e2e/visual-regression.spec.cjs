@@ -70,12 +70,36 @@ test("QA-02 HOME header visual regression", async ({
         page.locator("#kg-account-open")
     ).toBeVisible();
 
+
+    // Isolate only the animated background during capture.
+    // The production stylesheet and snapshot tolerance stay intact.
+    const fs = require("node:fs");
+    const path = require("node:path");
+
+    const screenshotStylePath = testInfo.outputPath(
+        "header-screenshot.css"
+    );
+
+    fs.mkdirSync(
+        path.dirname(screenshotStylePath),
+        { recursive: true }
+    );
+
+    fs.writeFileSync(
+        screenshotStylePath,
+        `.kg-main-header {
+            background: rgb(9, 13, 24) !important;
+        }`
+    );
+
     await expect(header).toHaveScreenshot(
         "home-header.png",
         {
             animations: "disabled",
             caret: "hide",
             scale: "css",
+
+            stylePath: screenshotStylePath,
             threshold: 0.1,
             maxDiffPixels: 0,
             timeout: 15000

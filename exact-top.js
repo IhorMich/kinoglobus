@@ -31,7 +31,9 @@
       if(!meta||!Array.isArray(data.results)||Number(data.page)!==page||!Number.isInteger(data.total_pages)||!Number.isInteger(data.total_results)||data.total_results<0||data.total_pages<0)throw failure();
       if(data.total_results===0){if(page!==1||meta.count!==0)throw failure('TOP_CATALOG_CHANGED');return data;}
       if(!meta.valid||!meta.count||data.total_pages<page)throw failure('TOP_CATALOG_CHANGED');
-      if(query.sort_by==='vote_count.desc'&&!meta.votesDescending||query.sort_by==='vote_average.desc'&&!meta.ratingDescending)throw failure('TOP_CATALOG_CHANGED');
+      // A complete set can be ranked without relying on TMDB's sort order.
+      const complete=page===1&&data.total_pages===1&&meta.count===data.total_results&&meta.uniqueIds===true;
+      if(query.sort_by==='vote_count.desc'&&!meta.votesDescending||query.sort_by==='vote_average.desc'&&!meta.ratingDescending&&!complete)throw failure('TOP_CATALOG_CHANGED');
       if(expected&&(expected.total_pages!==data.total_pages||expected.total_results!==data.total_results))throw failure('TOP_CATALOG_CHANGED');
       consider(data.results);onProgress({requests,checked:known.size});return data;
     }

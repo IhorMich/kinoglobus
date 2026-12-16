@@ -18,16 +18,16 @@ html.kg-launch-pending body>:not(#kg-launch-splash){visibility:hidden!important;
 <meta name="theme-color" content="#0c0d12">
 <meta name="application-name" content="Moven: Explore">
 <meta name="description" content="Explore the world of cinema">
-<link rel="stylesheet" href="app-theme.css?v=100">
+<link rel="stylesheet" href="app-theme.css?v=108">
 <link rel="stylesheet" href="global-search.css?v=3">
-<link rel="stylesheet" href="series-hub.css?v=8">
-<link rel="stylesheet" href="series-calendar.css?v=2">
+<link rel="stylesheet" href="series-hub.css?v=25">
+<link rel="stylesheet" href="series-calendar.css?v=3">
 <link rel="stylesheet" href="series-gold.css?v=9">
 <link rel="stylesheet" href="series-detail.css?v=8">
 <link rel="stylesheet" href="episode-page.css?v=4">
 <link rel="stylesheet" href="release-follow.css?v=5">
 <link rel="stylesheet" href="release-settings.css?v=4">
-<link rel="stylesheet" href="personal-calendar.css?v=5">
+<link rel="stylesheet" href="personal-calendar.css?v=6">
 <link rel="stylesheet" href="profile-dashboard.css?v=14">
 <link rel="stylesheet" href="bookmarks-page.css?v=7">
 <link rel="stylesheet" href="viewing-history-page.css?v=7">
@@ -53,9 +53,9 @@ try {
 } catch (_) {}
 </script>
 <script src="steel-motion.js?v=4" defer></script>
-<script src="interface-en.js?v=147"></script>
+<script src="interface-en.js?v=148"></script>
 <script src="interface-i18n.js?v=3"></script>
-<script src="catalog-safety.js?v=4"></script>
+<script src="catalog-safety.js?v=5"></script>
 <script>
 function readPaletteColor(token, asNumber = false) {
   const channels = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
@@ -175,12 +175,10 @@ try {
 <div class="relative z-30 flex flex-col items-center justify-center px-3 pt-0 pb-2 transition-all duration-300 w-full max-w-[320px] text-center pointer-events-none invisible" id="hero-hologram-display"><div class="relative w-9 h-9 rounded-2xl p-[2px] bg-gradient-to-tr from-cinema-velvet-deep via-primary-container to-primary flex items-center justify-center backdrop-blur-md mb-1 transition-transform" id="hologram-flag-orb"><div class="w-full h-full rounded-[14px] bg-surface-container-lowest/90 flex items-center justify-center overflow-hidden relative"><div class="absolute inset-0 bg-gradient-to-b from-white/15 via-transparent to-transparent pointer-events-none"></div><span class="text-3xl drop-shadow-[0_4px_16px_rgb(var(--kg-black)/0.8)] select-none transition-all duration-150" id="hero-country-flag">🇪🇸</span></div></div><h2 class="font-headline-lg text-headline-lg font-bold text-primary tracking-tight leading-tight truncate max-w-[260px]" id="hero-country-name">Испания</h2><div class="flex items-center gap-1.5 mt-1"><span class="px-2.5 py-0.5 rounded-full bg-surface-container-high/90 text-primary-fixed font-micro-caption text-micro-caption tracking-wider uppercase border border-primary-container/20" id="hero-country-region">ЮЖНАЯ ЕВРОПА</span></div><div class="flex items-center gap-1 text-text-muted font-micro-caption text-micro-caption mt-1.5 opacity-90"><span class="material-symbols-outlined text-[13px] text-primary-container">movie</span><span class="truncate max-w-[250px]" id="hero-country-master">Педро Альмодовар · Гильермо дель Торо</span></div></div>
 <p id="kg-globe-empty-hint" class="kg-empty-country-hint absolute z-40 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[340px]">Крутите глобус — находите фильмы по странам</p>
 </div>
-<!-- Tactile Primary CTA Button: 'Крутить глобус' -->
 <div class="w-full mt-3.5 z-10" id="globe-search-actions">
-<button class="relative w-full py-4 px-6 rounded-2xl text-canvas-obsidian font-label-lg text-[17px] font-semibold flex items-center justify-between shadow-[0_8px_32px_rgb(var(--kg-action-shadow)/0.45)] transition-all duration-200 hover:brightness-110 active:scale-[0.97] overflow-hidden group select-none cursor-pointer border border-white/20" id="btn-spin-roulette" data-kg-steel-motion="primary" style="background: var(--kg-spin-background, var(--kg-primary-button-fill)); box-shadow: var(--kg-spin-shadow, rgb(var(--kg-action-shadow)/0.45) 0px 8px 30px);" type="button"><span class="w-9 shrink-0" aria-hidden="true"></span><span class="font-semibold text-canvas-obsidian drop-shadow-[0_1px_1px_rgb(var(--kg-white)/0.4)] flex items-center gap-2" id="btn-spin-text"><span class="">Исследовать</span></span><span class="w-9 h-9 rounded-xl flex items-center justify-center text-xl text-black select-none font-bold transition-transform duration-300 group-hover:rotate-180" id="btn-spin-secondary-icon">↻</span></button>
-<!-- Secondary Quick-Action Cinema Launchers -->
-<div class="w-full grid grid-cols-2 gap-2 mt-2.5 z-10"><button class="py-2.5 px-3 rounded-xl text-on-surface hover:text-primary font-label-sm text-label-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md border border-primary-container/25 shadow-[0_4px_16px_rgb(var(--kg-black)/0.4)] hover:border-primary-container/50 hover:shadow-[0_0_14px_rgb(var(--kg-primary-container)/0.25)]" id="btn-top-one" aria-pressed="false" data-kg-steel-motion="quick" style="background: var(--kg-quick-action-background, linear-gradient(rgb(var(--kg-neutral-78)/0.85) 0%, rgb(var(--kg-neutral-38)/0.95) 100%));" type="button"><span class="material-symbols-outlined text-[18px] text-primary-container">military_tech</span><span class="font-medium">Топ-1 всех времён</span></button><button class="py-2.5 px-3 rounded-xl text-on-surface hover:text-secondary font-label-sm text-label-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md border border-secondary/25 shadow-[0_4px_16px_rgb(var(--kg-black)/0.4)] hover:border-secondary/50 hover:shadow-[0_0_14px_rgb(var(--kg-secondary)/0.25)]" id="btn-oscar-laureate" aria-pressed="false" data-kg-steel-motion="quick" style="background: var(--kg-quick-action-background, linear-gradient(rgb(var(--kg-violet-surface-02)/0.85) 0%, rgb(var(--kg-neutral-29)/0.95) 100%));" type="button"><span class="material-symbols-outlined text-[18px] text-secondary">hotel_class</span><span class="font-medium">Лауреат Оскар</span></button></div>
-<button class="w-full mt-2.5 py-2.5 px-4 rounded-full font-label-md text-label-md transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer" id="btn-mode-surprise" data-kg-steel-motion="mode" aria-pressed="false" aria-controls="surprise-levels-panel" type="button"><span class="material-symbols-outlined text-[18px] text-secondary">auto_awesome</span><span class="">Удиви меня</span></button>
+<div id="explore-presets">
+<button class="kg-explore-preset rounded-xl font-label-md text-label-md transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer" id="btn-mode-surprise" data-kg-steel-motion="mode" aria-pressed="false" aria-controls="surprise-levels-panel" type="button"><span aria-hidden="true" class="material-symbols-outlined text-secondary">auto_awesome</span><span class="">Удиви меня</span></button>
+<button class="kg-explore-preset rounded-xl text-on-surface hover:text-primary font-label-sm text-label-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md border border-primary-container/25 shadow-[0_4px_16px_rgb(var(--kg-black)/0.4)] hover:border-primary-container/50 hover:shadow-[0_0_14px_rgb(var(--kg-primary-container)/0.25)]" id="btn-top-one" aria-label="Топ-1 всех времён" aria-pressed="false" data-kg-steel-motion="quick" style="background: var(--kg-quick-action-background, linear-gradient(rgb(var(--kg-neutral-78)/0.85) 0%, rgb(var(--kg-neutral-38)/0.95) 100%));" type="button"><span aria-hidden="true" class="material-symbols-outlined text-[18px] text-primary-container">military_tech</span><span class="font-medium">Топ-1</span></button><button class="kg-explore-preset rounded-xl text-on-surface hover:text-secondary font-label-sm text-label-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md border border-secondary/25 shadow-[0_4px_16px_rgb(var(--kg-black)/0.4)] hover:border-secondary/50 hover:shadow-[0_0_14px_rgb(var(--kg-secondary)/0.25)]" id="btn-oscar-laureate" aria-label="Лауреат Оскар" aria-pressed="false" data-kg-steel-motion="quick" style="background: var(--kg-quick-action-background, linear-gradient(rgb(var(--kg-violet-surface-02)/0.85) 0%, rgb(var(--kg-neutral-29)/0.95) 100%));" type="button"><span aria-hidden="true" class="material-symbols-outlined text-[18px] text-secondary">hotel_class</span><span class="font-medium">Оскар</span></button>
 </div>
 <!-- Surprise search scenarios -->
 <section class="hidden flex flex-col space-y-2" id="surprise-levels-panel">
@@ -206,9 +204,13 @@ try {
       Случайный фильм с оценкой от 7.
     </p>
 </section>
-</section>
-<!-- Главные фильтры -->
-<section class="w-full flex flex-col gap-2.5">
+<details id="explore-filters">
+<summary id="explore-filter-toggle" data-kg-steel-motion="filter">
+<span class="material-symbols-outlined" aria-hidden="true">tune</span>
+<span id="explore-filter-summary">Любой жанр</span>
+<span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+</summary>
+<section id="explore-filter-fields" class="w-full flex flex-col gap-2.5">
 <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2" role="group" aria-label="Фильтры кино">
 <button id="genre-filter-button" data-kg-steel-motion="filter" type="button" aria-expanded="false" aria-controls="genre-filter-panel" class="group flex min-w-0 items-center gap-2 px-2.5 py-2.5 rounded-xl bg-surface-panel shadow-sm hover:bg-surface-container aria-expanded:bg-surface-container transition-colors text-left">
 <span aria-hidden="true" class="material-symbols-outlined shrink-0 text-primary-container text-[18px]">movie_creation</span>
@@ -331,14 +333,20 @@ try {
 </div>
 </details>
 </section>
+</details>
+<button id="btn-spin-roulette" class="kg-explore-primary relative w-full rounded-2xl text-canvas-obsidian font-label-lg font-semibold flex items-center justify-center shadow-[0_8px_32px_rgb(var(--kg-action-shadow)/0.45)] transition-all duration-200 hover:brightness-110 active:scale-[0.98] overflow-hidden group select-none cursor-pointer border border-white/20" data-kg-steel-motion="primary" style="background:var(--kg-spin-background,var(--kg-primary-button-fill));box-shadow:var(--kg-spin-shadow,rgb(var(--kg-action-shadow)/0.45) 0px 8px 30px)" type="button"><span id="btn-spin-secondary-icon" class="material-symbols-outlined" aria-hidden="true">explore</span><span id="btn-spin-text"><span>Исследовать</span></span></button>
+</div>
+</section>
 <!-- 5. Active / Recent Discovery Mini-Card Banner -->
 <section class="w-full rounded-2xl bg-surface-panel p-3.5 shadow-xl relative overflow-hidden transition-all duration-300 border border-surface-border-subtle" id="recent-discovery-card"><div class="flex items-center justify-between mb-2.5"><div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-primary-container text-[16px]">history_edu</span><span class="font-micro-caption text-micro-caption text-text-muted uppercase tracking-wider font-semibold">Последняя находка</span></div><span class="font-micro-caption text-micro-caption text-primary-fixed font-medium" id="discovery-timestamp">#1 по рейтингу</span></div><div class="flex gap-3"><div class="relative w-20 h-28 rounded-lg overflow-hidden flex-shrink-0 bg-surface-container-high shadow-md"><img alt="Постер фильма" class="w-full h-full object-cover transition-opacity duration-300" id="discovery-poster" src="assets/interface/index-02.jpg"><div class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-surface-container-lowest/85 font-micro-caption text-micro-caption font-bold text-primary-fixed" id="discovery-rating">8.2</div></div><div class="flex flex-col justify-between flex-1 min-w-0 py-0.5"><div><div class="flex items-center gap-1.5"><h3 class="font-headline-sm text-headline-sm font-bold text-on-surface truncate" id="discovery-title">Лабиринт Фавна</h3><span class="text-micro-caption text-text-muted font-body-sm" id="discovery-year">(2006)</span></div><p class="font-label-sm text-label-sm text-primary-fixed mt-0.5 flex items-center gap-1"><span class="" id="discovery-country">Испания</span><span class="" id="discovery-flag">🇪🇸</span><span class="text-text-muted truncate" id="discovery-genres">· Фэнтези, Драма · 118 мин</span></p><p class="font-body-sm text-body-sm text-text-muted line-clamp-2 mt-1" id="discovery-desc">Испания 1944 года: одинокая девочка находит тайный древний лабиринт и сказочного Фавна.</p></div><div class="flex items-center gap-2 mt-2"><button class="flex-1 py-2 px-3 rounded-xl text-white font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5 transition-all duration-150 hover:brightness-110 active:scale-95 cursor-pointer border border-white/20 shadow-[0_4px_16px_rgb(var(--kg-rose-05)/0.35)]" style="background: linear-gradient(135deg, rgb(var(--kg-rose-02)) 0%, rgb(var(--kg-warm-text-07)) 50%, rgb(var(--kg-accent-strong)) 100%); box-shadow: rgb(var(--kg-rose-05)/0.35) 0px 4px 18px, rgb(var(--kg-white)/0.3) 0px 1px 0px inset;" type="button"><span class="material-symbols-outlined text-[18px]">play_arrow</span><span class="truncate">Смотреть трейлер</span></button></div></div></div></section>
-<div id="kg-home-releases" class="w-full flex flex-col gap-7 pt-1"></div>
-<div id="kg-home-editorial" class="w-full flex flex-col gap-3">
-  <article id="kg-home-feature" class="w-full rounded-xl bg-surface-container-high shadow-xl p-3.5">
+<article id="kg-home-feature" class="w-full rounded-xl bg-surface-container-high shadow-xl p-3.5">
     <p class="font-micro-caption text-micro-caption text-primary font-bold uppercase tracking-wider">Выбор дня</p>
     <p class="font-body-sm text-body-sm text-text-muted mt-2">Добавьте ключ TMDB, чтобы загрузить фильм и подборку европейского кино.</p>
   </article>
+<div id="kg-home-quick-categories" class="kg-home-quick-categories" role="group"></div>
+<section id="kg-home-streaming" class="kg-sh kg-sh-platforms" aria-labelledby="kg-home-streaming-title"></section>
+<div id="kg-home-releases" class="w-full flex flex-col gap-7 pt-1"></div>
+<div id="kg-home-editorial" class="w-full flex flex-col gap-3">
   <section class="w-full" aria-labelledby="kg-home-europe-title">
     <div class="flex items-center justify-between gap-2 mb-2">
       <div class="flex items-center gap-1.5 min-w-0"><span class="material-symbols-outlined text-primary-container text-[20px]">theaters</span><h2 id="kg-home-europe-title" class="font-headline-sm text-headline-sm text-on-surface truncate">Европейская палитра</h2></div>
@@ -1085,6 +1093,24 @@ rotatingGroup.add(flagPinGroup);
       const canvas = document.getElementById('earth-webgl-canvas');
       if (!canvas || !window.THREE) return;
 
+      const contextOptions = { alpha: true, antialias: true, stencil: true };
+      const context = canvas.getContext('webgl2', contextOptions)
+        || canvas.getContext('webgl', contextOptions)
+        || canvas.getContext('experimental-webgl', contextOptions);
+      if (!context) return;
+
+      // WebKit can return a context before its shader capabilities are usable.
+      const hasShaderPrecision = [context.VERTEX_SHADER, context.FRAGMENT_SHADER].every(shader =>
+        [context.HIGH_FLOAT, context.MEDIUM_FLOAT].every(precision =>
+          context.getShaderPrecisionFormat(shader, precision) !== null
+        )
+      );
+      if (!hasShaderPrecision) {
+        canvas.addEventListener('webglcontextlost', event => event.preventDefault(), { once: true });
+        canvas.addEventListener('webglcontextrestored', initRealisticEarth, { once: true });
+        return;
+      }
+
       const container = document.getElementById('earth-canvas-container');
       const width = container.clientWidth || 360;
       const height = container.clientHeight || 420;
@@ -1093,7 +1119,7 @@ rotatingGroup.add(flagPinGroup);
       camera = new THREE.PerspectiveCamera(defaultFov, width / height, 0.1, 1000);
       camera.position.set(0, currentCameraY + 0.4, defaultDist);
 
-      const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      const renderer = new THREE.WebGLRenderer({ canvas, context, ...contextOptions });
       renderer.setSize(width, height, false);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -1711,7 +1737,8 @@ function globeFrameDecision(state, now, interval) {
       function animate() {
         requestAnimationFrame(animate);
 
-        if (!globeInView || document.hidden || settings.open) {
+        if (!globeInView || document.hidden || settings.open ||
+            document.documentElement.classList.contains('kg-launch-pending')) {
           lastGlobeFrame = null;
           globeFrameState.previous = null;
           globeFrameState.credit = 0;
@@ -4050,12 +4077,12 @@ async function topOfCountry(cc,q){
   });
   return result?tagPool({...result,total:result.checked,top1:true,exactYear:span.exact,yearSpan:span.span,byRating:true,scoreMin:floor||''},q):null;
 }
-async function presentFilmSearchResult(cc, pool, film, frameOnly, themedCountries = []) {
+async function presentFilmSearchResult(cc, pool, film, {frameOnly=false, themedCountries=[], scanCountries=[]} = {}) {
   await filmDetails(film.id);
   pool = {...pool, films:pool.films.filter(f=>movieCatalog.allows(f)&&rouletteAllows(f))};
   const warm = preloadPosters(pool, film);
   if (frameOnly) window.KGFrameSelectedCountry(cc);
-  else await reelLand(cc, themedCountries);
+  else await reelLand(cc, themedCountries, scanCountries);
   await filmReel(pool, film, cc, warm);
   show(cc, pool, film);
 }
@@ -4079,15 +4106,16 @@ async function spinTop(){
   store.set("year",$("year").value);store.set("yearTo",$("yearTo").value);
   audio();
   const q = topQuery();
-  const frameOnly = countryFilters.size > 0;
-  const themedCountries = !frameOnly && q.theme ? q.countries || [] : [];
+  const frameOnly = countryFilters.size === 1;
+  const scanCountries = countryFilters.size > 1 ? q.countries : [];
+  const themedCountries = !countryFilters.size && q.theme ? q.countries || [] : [];
   lockSpin(uiText("Ищем фильм…"), frameOnly || themedCountries.length > 0);
   try{
     if (frameOnly) {
       closePlayer();
       window.KGFrameSelectedCountry(q.countries[0], q.countries);
     } else {
-      reelStart(themedCountries);
+      reelStart(themedCountries, scanCountries);
     }
     const series=!!window.KGSeries?.active;
     let order=spinOrder(q.countries||COUNTRIES),firstError;
@@ -4111,7 +4139,7 @@ async function spinTop(){
         const ids=new Set([film.id]);
         const filler=shuffle(extra.filter(f=>f.poster_path&&!ids.has(f.id)&&ids.add(f.id))).slice(0,40);
         filler.push(film);
-        await presentFilmSearchResult(batch[k], {...pool, films:filler}, film, frameOnly, themedCountries);
+        await presentFilmSearchResult(batch[k], {...pool, films:filler}, film, {frameOnly, themedCountries, scanCountries});
         return;
       }
     }
@@ -4120,7 +4148,7 @@ async function spinTop(){
       ?"За этот период подходящий фильм не нашёлся. Попробуйте другие годы или сбросьте историю."
       :"Лучший фильм не нашёлся. Смягчите фильтры или сбросьте историю.");
   }catch(error){$("err").textContent=tmdbRequestErrorText([error]);}
-  finally{if (!frameOnly) reelAbort();unlockSpin();}
+  finally{if (!frameOnly) reelAbort(scanCountries.at(-1));unlockSpin();}
 }
 
 const OSCAR_LIST="101353";
@@ -4230,7 +4258,7 @@ async function spinOscar(){
     const all = await oscarFilms();
     const reelFilms = shuffle(all.filter(f => f.poster_path && f.id !== film.id)).slice(0, 40);
     reelFilms.push(film);
-    await presentFilmSearchResult(cc, {films:reelFilms, oscar:true, votes:film.vote_count || 0, total:all.length}, film, false);
+    await presentFilmSearchResult(cc, {films:reelFilms, oscar:true, votes:film.vote_count || 0, total:all.length}, film);
     rememberOscar(film.id);
   }catch(error){$("err").textContent=tmdbRequestErrorText([error],"Список лауреатов недоступен, попробуйте ещё раз.");}
   finally{reelAbort();unlockSpin();}
@@ -4258,16 +4286,17 @@ async function spin(countryCode = ""){
 
   const q=currentQuery(activePreferences);
   const manualCountries=countryCode ? [countryCode] : [...countryFilters];
-  const frameOnly=manualCountries.length > 0;
-  if (frameOnly) q.countries=manualCountries;
-  const themedCountries = q.theme ? q.countries || [] : [];
+  const frameOnly=manualCountries.length === 1;
+  const scanCountries=manualCountries.length > 1 ? manualCountries : [];
+  if (manualCountries.length) q.countries=manualCountries;
+  const themedCountries = !manualCountries.length && q.theme ? q.countries || [] : [];
   const filmOnly = frameOnly || themedCountries.length > 0;
   lockSpin(filmOnly ? uiText("Ищем фильм…") : '<span class="spin">🌍</span> Крутим…', filmOnly);
   try{
     if (frameOnly) {
       closePlayer();
       window.KGFrameSelectedCountry(manualCountries[0],manualCountries);
-    } else reelStart(themedCountries);
+    } else reelStart(themedCountries, scanCountries);
     const shuffled=personalSurpriseCountries(
       q.countries||COUNTRIES,
       activePreferences
@@ -4295,8 +4324,7 @@ async function spin(countryCode = ""){
           batch[k],
           {...pool,_kgPersonalSurprise:surpriseMode},
           film,
-          frameOnly,
-          themedCountries
+          {frameOnly, themedCountries, scanCountries}
         );
         return;
       }
@@ -4305,7 +4333,7 @@ async function spin(countryCode = ""){
       ?tmdbRequestErrorText(countrySearchErrors)
       :uiText("Подходящих фильмов не нашлось. Смягчите фильтры или сбросьте историю.");
   }catch(error){$("err").textContent=tmdbRequestErrorText([error]);}
-  finally{if (!frameOnly) reelAbort();unlockSpin();}
+  finally{if (!frameOnly) reelAbort(scanCountries.at(-1));unlockSpin();}
 }
 
 $("go").onclick = () => {
@@ -4404,8 +4432,9 @@ st.textContent=`
 /* Флаг в главной карточке */
 #hero-country-flag svg,
 #hero-country-flag img {
-  width: 2em;
-  height: 1.4em;
+  display: block;
+  width: 28px;
+  height: 20px;
   object-fit: contain;
 }
 
@@ -4569,6 +4598,13 @@ function syncDesign(){
   $("year-rating-filter-summary").textContent=sumText("extraSum","Год и оценка");
   const themeSummary=sumText("themeSum","Тематические подборки");
   $("theme-filter-summary").textContent=themeSummary===uiText("Любой")?uiText("Готовые сеты"):themeSummary;
+  const theme=THEMES.find(item=>item.id===themeId);
+  const genre=theme ? uiText(theme.name) : sumText("filterSum","Категории");
+  const countries=countryFilters.size ? [...countryFilters].map(cname).join(", ") : uiText("Любая страна");
+  const extra=sumText("extraSum","Год и оценка");
+  const summary=[genre===uiText("Любой") ? uiText("Любой жанр") : genre,countries];
+  if(extra!==uiText("Любой"))summary.push(extra);
+  $("explore-filter-summary").textContent=summary.join(" • ");
   if(document.activeElement!==yi[0])yi[0].value=$("year").value||"1920";
   if(document.activeElement!==yi[1])yi[1].value=$("yearTo").value||"2026";
   const sb=$("btn-spin-roulette");if(sb&&!sb.disabled){const t=sb.querySelector("#btn-spin-text span:last-child");if(t)t.textContent=spinLabel();}
@@ -4660,16 +4696,19 @@ function setSpinUi(on, filmOnly=false){
   b.disabled=on;b.classList.toggle("brightness-125",on);
   $("btn-top-one").disabled = on;
   $("btn-oscar-laureate").disabled = on;
-  t.innerHTML=on
-    ?(filmOnly?'<span class="material-symbols-outlined text-[22px]">movie</span><span>'+uiText("Ищем фильм…")+'</span>'
-      :'<span class="material-symbols-outlined text-[22px] animate-spin">sensors</span><span>'+uiText("Ищем страну…")+'</span>')
-    :'<span>'+spinLabel()+'</span>';
+  t.firstElementChild.textContent=on ? uiText(filmOnly ? "Ищем фильм…" : "Ищем страну…") : spinLabel();
+  s.textContent=on ? (filmOnly ? "movie" : "sensors") : "explore";
   s.classList.toggle("animate-spin",on&&!filmOnly);
 }
 const _lock=window.lockSpin,_unlock=window.unlockSpin;
 window.lockSpin=function(label,filmOnly){_lock(label);setSpinUi(true,filmOnly);};
 window.unlockSpin=function(){_unlock();setSpinUi(false);};
-window.reelStart=function(themedCountries = []){
+function showScanCountry(country){
+  hero(country);
+  G.orientGlobeToCountry(country,false,0.12,G.CAMERA_DIST_SPIN,false);
+  G.flashBeacon(country);
+}
+window.reelStart=function(themedCountries = [], scanCountries = []){
   closePlayer();tmr.forEach(clearTimeout);tmr=[];landed=false;focusedCC="";
   if(themedCountries.length){
     scanOn=false;
@@ -4679,13 +4718,20 @@ window.reelStart=function(themedCountries = []){
     return;
   }
   scanOn=true;scanAt=performance.now();
-  $("hero-hologram-display").classList.add("invisible");
-  G.beginScan();                       // как в дизайне: маяки и флаг скрыты, камера на обзорной дистанции
-  const loop=()=>{if(!scanOn)return;const c=gc(pick(COUNTRIES));
-    G.orientGlobeToCountry(c,false,0.12,G.CAMERA_DIST_SPIN,false);G.flashBeacon(c);sTick(Math.random());scanT=setTimeout(loop,170);};
+  const scanOrder=shuffle(scanCountries.length ? scanCountries : COUNTRIES);
+  $("hero-hologram-display").classList.remove("invisible");
+  G.beginScan();
+  let scanIndex=0;
+  const loop=()=>{
+    if(!scanOn)return;
+    const code=scanOrder[scanIndex++ % scanOrder.length];
+    showScanCountry(gc(code));
+    sTick(Math.random());
+    scanT=setTimeout(loop,scanCountries.length ? 500 : 170);
+  };
   loop();
 };
-window.reelLand=async function(cc, themedCountries = []){
+window.reelLand=async function(cc, themedCountries = [], scanCountries = []){
   hideGlobeIntroHint();
   if (themedCountries.length) {
     pinLight(cc);
@@ -4694,9 +4740,12 @@ window.reelLand=async function(cc, themedCountries = []){
   }
   await sleep(Math.max(0,SCAN_MIN_MS-(performance.now()-scanAt)));
   scanOn=false;clearTimeout(scanT);
-  for(const d of LAND_STEPS){
-    const c=gc(pick(COUNTRIES.filter(x=>x!==cc)));
-    G.orientGlobeToCountry(c,false,0.12,G.CAMERA_DIST_SPIN,false);G.flashBeacon(c);sTick(.4+Math.random()*.4);await sleep(d);
+  const alternatives=(scanCountries.length ? scanCountries : COUNTRIES).filter(code=>code!==cc);
+  for(const [index, d] of LAND_STEPS.entries()){
+    const code=scanCountries.length===2 && index%2===0 ? cc : pick(alternatives);
+    showScanCountry(gc(code));
+    sTick(.4+Math.random()*.4);
+    await sleep(d);
   }
   const country = gc(cc);
   G.currentCountry = country;
@@ -4707,6 +4756,7 @@ window.reelLand=async function(cc, themedCountries = []){
   $("hero-hologram-display").classList.remove("invisible");
   G.triggerWinnerCelebration(country);
   landed = true;
+  await revealGlobeForSpin();
   await sleep(650);
   G.frameCountry(country);
   await sleep(COUNTRY_HOLD_MS);
@@ -4716,8 +4766,9 @@ window.reelLand=async function(cc, themedCountries = []){
     G.isSpinning = false;
   }, 800));
 };
-window.reelAbort=function(){
+window.reelAbort=function(fallbackCountry){
   scanOn=false;clearTimeout(scanT);
+  if(!landed && fallbackCountry){frameSelectedCountry(fallbackCountry);return;}
   $("hero-hologram-display").classList.toggle("invisible",!landed);
   if(!landed){focusedCC="";G.isSpinning=false;const c=G.currentCountry;G.orientGlobeToCountry(c,false,0.035,G.CAMERA_DIST_DEFAULT,false);G.hideMarks();hero(c);}
 };
@@ -5037,9 +5088,11 @@ async function revealGlobeForSpin(){
   const topLimit = Math.max(12, (header?.getBoundingClientRect().bottom || 0) + 12);
   const bottomLimit = Math.min(viewportHeight, bottomNav?.getBoundingClientRect().top ?? viewportHeight) - 12;
   const rect = globe.getBoundingClientRect();
-  if (rect.top >= topLimit && rect.bottom <= bottomLimit) return;
+  const bottom = $("hero-hologram-display").getBoundingClientRect().bottom;
+  if (rect.top >= topLimit && bottom <= bottomLimit) return;
 
-  const targetTop = Math.max(0, window.scrollY + rect.top - topLimit);
+  const offset = Math.max(rect.top - topLimit, bottom - bottomLimit);
+  const targetTop = Math.max(0, window.scrollY + offset);
   if (Math.abs(targetTop - window.scrollY) < 2) return;
   window.scrollTo({top: targetTop, behavior: "smooth"});
   await new Promise(resolve => {
@@ -5059,7 +5112,7 @@ $("btn-spin-roulette").addEventListener("click",async()=>{
 });
 $("btn-top-one").addEventListener("click", () => selectQuickSearch("top1"));
 $("btn-oscar-laureate").addEventListener("click", () => selectQuickSearch("oscar"));
-$("btn-top-one").parentNode.after($("err"));
+$("globe-search-actions").after($("err"));
 $("btn-mode-surprise").addEventListener("click", () => {
   const nextMode = playMode === "surprise" ? "modeFilters" : "modeSurprise";
   $(nextMode).click();
@@ -5070,7 +5123,7 @@ const go=(sel,fn)=>document.querySelectorAll(`[data-path="${sel}"]`).forEach(a=>
 go("moe-puteshestvie",()=>$("mapBtn").click());
 go("istoriya-posmotrel",()=>window.KGOpenWatchHistory());
 go("globus-random",()=>scrollTo({top:0,behavior:"smooth"}));
-go("podborki-i-zhanry",()=>{themeFilter.open=true;themeFilter.scrollIntoView({behavior:"smooth",block:"start"});});
+go("podborki-i-zhanry",()=>{$("explore-filters").open=true;themeFilter.open=true;themeFilter.scrollIntoView({behavior:"smooth",block:"start"});});
 
 // ---------- Старт ----------
 G.orientGlobeToCountry(G.currentCountry,true,0.08,G.CAMERA_DIST_DEFAULT,false);G.hideMarks();
@@ -5107,15 +5160,17 @@ console.info("[Moven: Explore] Bridge v6 ready");
 })();
 </script>
 
-<script src="exact-top.js?v=2"></script>
+<script src="exact-top.js?v=3"></script>
 <script src="globe-visuals.js?v=5"></script>
 <script src="confirm-action.js?v=6"></script>
 <script src="watch-history.js?v=18"></script>
 <script src="country-statistics.js?v=4"></script>
-<script src="country-pages.js?v=65"></script>
+<script src="country-pages.js?v=66"></script>
 <script src="favorites.js?v=9"></script>
+<script src="reminder-time.js"></script>
+<script src="reminder-options.js"></script>
 <script src="release-alerts.js?v=3"></script>
-<script src="release-follow.js?v=8"></script>
+<script src="release-follow.js?v=9"></script>
 <script src="release-settings.js?v=3"></script>
 <script src="profile-storage.js?v=2"></script>
 <script src="backup-storage.js?v=18"></script>
@@ -5138,8 +5193,8 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="oscar-page.js?v=53"></script>
 <script src="oscar-design.js?v=31"></script>
 <script src="curated-collections.js?v=5"></script>
-<script src="film-card.js?v=35"></script>
-<script src="series-page.js?v=7"></script>
+<script src="film-card.js?v=38"></script>
+<script src="series-page.js?v=10"></script>
 <script src="emmy-winners.js?v=2"></script>
 <script src="series-discovery.js?v=5"></script>
 <script src="series-detail.js?v=24"></script>
@@ -5147,23 +5202,37 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="watch-entry.js?v=1"></script>
 <script src="daily-editorial.js?v=64744291"></script>
 <script src="daily-editorial-publication.js?v=1"></script>
-<script src="series-hub.js?v=19"></script>
+<script src="legal-watch.js?v=14"></script>
+<script src="home-history.js?v=2"></script>
+<script src="series-hub.js?v=36"></script>
 <script src="series-calendar.js?v=5"></script>
-<script src="personal-calendar.js?v=4"></script>
+<script src="personal-calendar.js?v=5"></script>
 <script src="series-gold.js?v=10"></script>
 <script src="collection-examples.js?v=1"></script>
-<script src="collections.js?v=186"></script>
-<script src="film-interactions.js?v=58"></script>
+<script src="collections.js?v=189"></script>
+<script src="film-interactions.js?v=59"></script>
 <script src="hall-of-fame.js?v=9"></script>
-<script src="legal-watch.js?v=11"></script>
 <script src="bookmarks-page.js?v=9"></script>
 <script src="viewing-statistics.js?v=2"></script>
 <script src="viewing-history-page.js?v=7"></script>
 <script src="review-editor.js?v=2"></script>
 <script src="reviews-page.js?v=6"></script>
 <script src="global-search.js?v=22"></script>
-<script src="home-releases.js?v=15"></script>
-<script src="home-recommendations.js?v=4"></script>
+<script src="home-releases.js?v=32"></script>
+<script src="home-recommendations.js?v=5"></script>
+<script>
+(() => {
+  const homeArtwork = ".kg-home-release-card > button > span:first-child, .kg-home-film-poster, #kg-series-hub .kg-sh-portrait, #kg-series-hub .kg-sh-still";
+  const markArtwork = event => {
+    const image = event.target;
+    if (image instanceof HTMLImageElement && image.closest(homeArtwork)) {
+      image.toggleAttribute("data-kg-artwork-error", event.type === "error");
+    }
+  };
+  document.addEventListener("error", markArtwork, true);
+  document.addEventListener("load", markArtwork, true);
+})();
+</script>
 <script src="home-recommendations-controller.js?v=4"></script>
 <script src="admin-session.js?v=1"></script>
 <script src="settings-page.js?v=70"></script>
@@ -5172,10 +5241,11 @@ console.info("[Moven: Explore] Bridge v6 ready");
   const earth = document.getElementById("earth-canvas-container");
   const actions = document.getElementById("globe-search-actions");
   const section = document.getElementById("roulette-section");
-  const starEnd = document.getElementById("btn-mode-surprise");
+  const filters = document.getElementById("explore-filter-fields");
+  const surprises = document.getElementById("surprise-levels-panel");
   const bottomNav = document.querySelector("body > nav");
   const header = document.querySelector("body > .kg-main-header");
-  if (!earth || !actions || !section || !starEnd) return;
+  if (!earth || !actions || !section || !filters || !surprises) return;
 
   let fittedHeight;
   let headerHeight;
@@ -5186,10 +5256,14 @@ console.info("[Moven: Explore] Bridge v6 ready");
     let skyHeight;
     if (earth.clientWidth) {
       const earthRect = earth.getBoundingClientRect();
-      const belowEarth = actions.getBoundingClientRect().bottom - earthRect.bottom;
+      const gap = parseFloat(getComputedStyle(actions).rowGap) || 0;
+      const optionsHeight = surprises.offsetHeight ? surprises.offsetHeight + gap : 0;
+      const filtersHeight = filters.parentElement.open ? filters.offsetHeight : 0;
+      const compactBottom = actions.getBoundingClientRect().bottom - filtersHeight - optionsHeight;
+      const belowEarth = compactBottom - earthRect.bottom;
       const bottomBarHeight = bottomNav?.offsetHeight ?? 0;
       height = Math.round(window.innerHeight - bottomBarHeight - belowEarth - earthRect.top - window.scrollY - 8);
-      skyHeight = Math.max(220, starEnd.getBoundingClientRect().bottom - section.getBoundingClientRect().top + 160);
+      skyHeight = Math.max(220, compactBottom - section.getBoundingClientRect().top + 160);
     }
 
     const headerChanged = nextHeaderHeight && nextHeaderHeight !== headerHeight;
@@ -5222,7 +5296,7 @@ console.info("[Moven: Explore] Bridge v6 ready");
   const sizeChanges = new ResizeObserver(scheduleGlobeFit);
   for (const element of [
     document.getElementById("tmdb-key-banner"), document.getElementById("hero-hologram-display"),
-    actions, starEnd, bottomNav, header
+    actions, bottomNav, header
   ]) if (element) sizeChanges.observe(element);
   window.addEventListener("resize", scheduleGlobeFit);
   fitGlobe();
@@ -5234,13 +5308,13 @@ console.info("[Moven: Explore] Bridge v6 ready");
 (() => {
   const splash = document.getElementById("kg-launch-splash");
   if (!splash) return;
-  const started = Date.now();
+  const started = performance.now();
   const root = document.documentElement;
   let dismissed = false;
   const dismiss = () => {
     if (dismissed) return;
     dismissed = true;
-    const delay = Math.max(0, 3000 - (Date.now() - started));
+    const delay = Math.max(0, 3000 - (performance.now() - started));
     window.setTimeout(() => {
       splash.classList.add("kg-launch-splash--hidden");
       splash.setAttribute("aria-hidden", "true");

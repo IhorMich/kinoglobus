@@ -249,6 +249,7 @@ async ({page,context}) => {
 
         pass("12 unique safe movie fixtures");
 
+        await page.locator("#explore-filter-toggle").click();
         {
 const diagnosticFilter =
             page.locator("#country-filter-button");

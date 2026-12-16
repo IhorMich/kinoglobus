@@ -43,15 +43,18 @@
   const savedSeriesState=()=>({cats:read('series.cats',[]),countries:read('series.countryFilters',[]),year:read('series.year',''),yearTo:read('series.yearTo',''),rmin:read('series.rmin','6'),rmax:read('series.rmax',''),mode:read('series.playMode','filters'),surprise:read('series.surprise','light'),quick:'',theme:''});
   function mount(filmPanel,seriesPanel){
     home=filmPanel;panel=seriesPanel;panel.replaceChildren();panel.className=home.className;panel.classList.add('kg-series-page');
-    slots=[...home.children].filter(node=>!['kg-home-releases','kg-home-editorial'].includes(node.id)).map(node=>{const slot=document.createComment('shared discovery frame');node.before(slot);return {node,slot};});
+    const filmFeedIds = new Set(['kg-home-releases', 'kg-home-editorial', 'kg-home-feature', 'kg-home-quick-categories', 'kg-home-streaming']);
+    slots=[...home.children].filter(node=>!filmFeedIds.has(node.id)).map(node=>{const slot=document.createComment('shared discovery frame');node.before(slot);return {node,slot};});
     states.tv=savedSeriesState();
     window.KGSeriesHub?.mount(panel);
   }
   function refreshLabels(){
-    for(const [id,source] of [['btn-top-one',active?'Топ-1 сериалов':'Топ-1 всех времён'],['btn-oscar-laureate',active?'Лауреат Эмми':'Лауреат Оскар']]){
-      const label=document.querySelector(`#${id} span:last-child`),text=uiText(source);
-      if(label&&label.textContent!==text)label.textContent=text;
-    }
+    const top=document.getElementById('btn-top-one');
+    const awards=document.getElementById('btn-oscar-laureate');
+    top?.setAttribute('aria-label',uiText(active?'Топ-1 сериалов':'Топ-1 всех времён'));
+    awards?.setAttribute('aria-label',uiText(active?'Лауреат Эмми':'Лауреат Оскар'));
+    const awardsLabel=awards?.lastElementChild,text=uiText(active?'Эмми':'Оскар');
+    if(awardsLabel&&awardsLabel.textContent!==text)awardsLabel.textContent=text;
     if(!active)return;
     const roots=['kg-globe-empty-hint','btn-spin-text','surprise-description-text','err','reel-frame-counter'];
     for(const id of roots){const node=document.getElementById(id);if(!node)continue;const walk=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);let text;while(text=walk.nextNode()){

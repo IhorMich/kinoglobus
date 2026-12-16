@@ -1,6 +1,7 @@
 package com.movenexplore.app;
 
 import android.Manifest;
+import android.content.Intent;
 import android.os.Build;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -16,6 +17,73 @@ import com.getcapacitor.annotation.PermissionCallback;
     @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})
 })
 public class ReleaseAlertsPlugin extends Plugin {
+    private Intent lastOpenIntent;
+
+    @Override
+    public void load() {
+        if (getActivity() != null) {
+            handleOnNewIntent(getActivity().getIntent());
+        }
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        if (intent == null || intent == lastOpenIntent ||
+                !ReleaseAlertReceiver.OPEN_RELEASE.equals(intent.getAction()) ||
+                intent.getData() == null ||
+                !"moven-alert".equals(intent.getData().getScheme())) return;
+
+        String id = intent.getData().getSchemeSpecificPart();
+        if (!ReleaseAlertReceiver.isReleaseId(id)) return;
+
+        lastOpenIntent = intent;
+        notifyListeners("releaseOpen", new JSObject().put("id", id), true);
+    }
+
+
+    private JSObject reminderCapabilities() {
+        return new JSObject()
+                .put("enabled",
+                        ReleaseAlertReceiver.canNotify(getContext()))
+                .put("exactAllowed",
+                        ReleaseAlertReceiver.canSchedulePrecisely(getContext()));
+    }
+
+    @PluginMethod
+    public void capabilities(PluginCall call) {
+        call.resolve(reminderCapabilities());
+    }
+
+    @PluginMethod
+    public void requestExactAlarm(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31 ||
+                ReleaseAlertReceiver.canSchedulePrecisely(getContext())) {
+            call.resolve(reminderCapabilities().put("opened", false));
+            return;
+        }
+
+        try {
+            Intent intent = new Intent(
+                    android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse(
+                            "package:" + getContext().getPackageName()
+                    )
+            );
+
+            if (getActivity() == null) {
+                call.resolve(reminderCapabilities().put("opened", false));
+                return;
+            }
+
+            getActivity().startActivity(intent);
+
+            call.resolve(reminderCapabilities().put("opened", true));
+
+        } catch (RuntimeException error) {
+            call.resolve(reminderCapabilities().put("opened", false));
+        }
+    }
+
     @PluginMethod
     public void enable(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
@@ -27,8 +95,7 @@ public class ReleaseAlertsPlugin extends Plugin {
 
     @PermissionCallback
     private void notificationPermission(PluginCall call) {
-        boolean granted = ReleaseAlertReceiver.canNotify(getContext());
-        call.resolve(new JSObject().put("enabled", granted));
+        call.resolve(reminderCapabilities());
     }
 
     @PluginMethod
@@ -40,7 +107,7 @@ public class ReleaseAlertsPlugin extends Plugin {
         }
         try {
             ReleaseAlertReceiver.replace(getContext(), events);
-            call.resolve(new JSObject().put("enabled", ReleaseAlertReceiver.canNotify(getContext())));
+            call.resolve(reminderCapabilities());
         } catch (RuntimeException error) {
             call.reject("Could not synchronize release reminders", error);
         }

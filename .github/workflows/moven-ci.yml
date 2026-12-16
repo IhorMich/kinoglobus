@@ -43,9 +43,22 @@ jobs:
         run: npm audit --audit-level=moderate
 
   browser:
-    name: Browser and accessibility tests
+    name: Browser and accessibility tests (${{ matrix.project }}, ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - mobile-samsung
+          - mobile-pixel
+          - tablet-samsung
+          - tablet-samsung-landscape
+          - mobile-iphone
+          - tablet-ipad
+          - tablet-ipad-landscape
+          - desktop-chromium
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v4
@@ -70,4 +83,6 @@ jobs:
               ! -name 'visual-regression.spec.cjs' -print0
           )
           test "${#specs[@]}" -gt 0
-          npx playwright test "${specs[@]}"
+          npx playwright test "${specs[@]}" \
+            --project="${{ matrix.project }}" --shard="${{ matrix.shard }}/4" \
+            --workers=2 --reporter=list

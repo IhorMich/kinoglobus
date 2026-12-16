@@ -2756,7 +2756,7 @@ function homeFeatureMarkup(f,d,expandedFilm=null){
           data-home-act="open"
           data-id="${f.id}"
           aria-expanded="false"
-          aria-label="${esc(uiText("Открыть фильм {title}",{title:displayTitle}))}">
+          aria-label="${esc(uiText("Подробнее"))} — ${esc(uiText("Открыть фильм {title}",{title:displayTitle}))}">
           ${esc(uiText("Подробнее"))}
           <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
         </button>

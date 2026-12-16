@@ -5,6 +5,10 @@ const {installHttpMock, LOCAL_ORIGIN} = require("../helpers/playwright-http-mock
 const {createCatalogHttpMock} = require("../helpers/tmdb-http-routes.cjs");
 
 const FILM = {id: 993191, title: "Lighthouse Film", adult: false, release_date: "2026-12-10"};
+const TIMED_FILM = {...FILM, releaseMetadata: {
+    date: FILM.release_date, precision: "exact", verified: true, source: "fixture",
+    at: Date.parse("2026-12-10T12:00:00+01:00")
+}};
 const SERIES = {id: 1_000_000_993_192, title: "Harbor Series", adult: false};
 const EPISODE = {id: 993193, name: "First Light", season_number: 1, episode_number: 2, air_date: "2026-12-11"};
 const FILM_KEY = `movie:${FILM.id}`;
@@ -13,18 +17,20 @@ const EPISODE_KEY = "episode:993192:1:2";
 const copy = {
     ru: {
         title: "Отслеживание релизов", channel: "Новые серии и премьеры", trailers: "Трейлеры и промоматериалы",
-        info: "О напоминаниях", lead: "За 2 часа", leadHint: "До времени напоминания в день релиза",
+        info: "О напоминаниях", lead: "За 2 часа", day: "В день выхода",
+        clock: "Время напоминания", set: "Напоминание установлено", done: "Готово", reminder: "Напоминание о выходе",
         help: "Напоминания приходят по известным датам выхода.", validation: "Выберите, что отслеживать.",
-        save: "Сохранить настройки", settings: "Настройки", storageError: "Не удалось сохранить подписку", denied: "Настройки сохранены. Разрешите уведомления в Android.",
+        save: "Сохранить настройки", unfollow: "Перестать следить", storageError: "Не удалось сохранить подписку", denied: "Настройки сохранены. Разрешите уведомления в Android.",
         saved: "Настройки отслеживания сохранены", exports: "Экспортировать напоминание",
         exportHelp: "Экспортируйте напоминание в календарь устройства.", premiere: "Премьера фильма",
         episode: "Сезон 1 · Эпизод 2", trailer: "Новый трейлер"
     },
     en: {
         title: "Release tracking", channel: "New episodes and premieres", trailers: "Trailers and promos",
-        info: "About reminders", lead: "2 hours before", leadHint: "Before the release-day reminder",
+        info: "About reminders", lead: "2 hours before", day: "On release day",
+        clock: "Reminder time", set: "Reminder set", done: "Done", reminder: "Release reminder",
         help: "Reminders use announced release dates.", validation: "Choose what to follow.",
-        save: "Save settings", settings: "Settings", storageError: "Could not save subscription", denied: "Settings saved. Enable Android notifications.",
+        save: "Save settings", unfollow: "Unfollow", storageError: "Could not save subscription", denied: "Settings saved. Enable Android notifications.",
         saved: "Tracking settings saved", exports: "Export reminder",
         exportHelp: "Export reminders to your device calendar.", premiere: "Film premiere",
         episode: "Season 1 · Episode 2", trailer: "New trailer"
@@ -38,7 +44,7 @@ async function setup({page, context, locale, android}) {
     page.on("pageerror", error => errors.push(error.message));
     await installHttpMock(context, {mock: {dispatch(input) {
         const path = new URL(input.url).pathname;
-        if (path === `/3/movie/${FILM.id}`) return json(FILM);
+        if (path === `/3/movie/${FILM.id}`) return json(android ? TIMED_FILM : FILM);
         if (path === `/3/movie/${FILM.id}/videos`) {
             return json({results: newTrailer ? [{official: true, type: "Trailer", site: "YouTube",
                 key: "fixture123", name: "Official preview", published_at: "2026-12-07T12:00:00Z"}] : []});
@@ -75,8 +81,22 @@ function json(body) {
     return {status: 200, headers: {"content-type": "application/json"}, body: JSON.stringify(body)};
 }
 
-async function openFilm(page) {
-    await page.evaluate(film => { void window.KGFilmCard.openDialog(film); }, FILM);
+async function chooseDay(sheet, text) {
+    await sheet.getByRole("radio", {name: text.day, exact: true}).locator("..").click();
+    const clock = sheet.getByLabel(text.clock, {exact: true});
+    await clock.fill("09:00");
+    await clock.dispatchEvent("change");
+}
+
+async function confirmReminder(sheet, text) {
+    const confirmation = sheet.getByRole("group", {name: text.set, exact: true});
+    await expect(confirmation.getByRole("heading")).toHaveText(text.set);
+    await confirmation.getByRole("button", {name: text.done, exact: true}).click();
+    await expect(sheet).toBeHidden();
+}
+
+async function openFilm(page, movie = FILM) {
+    await page.evaluate(film => { void window.KGFilmCard.openDialog(film); }, movie);
     const card = page.locator(`[data-selected-film="${FILM.id}"]:visible`);
     await card.locator(`[data-kg-follow="${FILM_KEY}"]`).click();
     return card;
@@ -98,10 +118,10 @@ for (const [locale, text] of Object.entries(copy)) {
     test(`Notification settings and Android message localization ${locale}`, async ({page, context}) => {
         test.setTimeout(80000);
         const {errors, publishTrailer} = await setup({page, context, locale, android: true});
-        const card = await openFilm(page);
+        const card = await openFilm(page, TIMED_FILM);
         const sheet = page.getByRole("dialog", {name: text.title, exact: true});
         const follow = card.locator(`[data-kg-follow="${FILM_KEY}"]`);
-        const lead = sheet.getByRole("radio", {name: `${text.lead} ${text.leadHint}`, exact: true});
+        const lead = sheet.locator('input[name="reminder-option"][value="before-120"]');
         const toggle = name => sheet.locator(`input[name="${name}"]`).locator("..");
         const save = sheet.getByRole("button", {name: text.save, exact: true});
         const toast = page.locator(".kg-release-toast [role=status]");
@@ -110,6 +130,8 @@ for (const [locale, text] of Object.entries(copy)) {
         await sheet.getByRole("button", {name: text.info, exact: true}).click();
         await expect(sheet.locator("[data-rs-help]")).toContainText(text.help);
         await expect(lead).toBeVisible();
+        await expect(lead.locator("..").locator("strong")).toHaveText(text.lead);
+        await expect(lead).toHaveAccessibleName(new RegExp("^" + text.lead + ".*10:00"));
         if (locale === "en") await assertEnglishUI(sheet);
         await toggle("releases").click();
         await save.click();
@@ -137,10 +159,10 @@ for (const [locale, text] of Object.entries(copy)) {
 
         await page.evaluate(() => { window.notificationLocalizationProbe.allowed = true; });
         await follow.click();
-        await page.locator("dialog.kg-confirm-dialog[open]").getByRole("button", {name: text.settings, exact: true}).click();
+        await expect(sheet.getByRole("button", {name: text.unfollow, exact: true})).toBeVisible();
         await expect(lead).toBeChecked();
         await save.click();
-        await expect(toast).toHaveText(text.saved);
+        await confirmReminder(sheet, text);
         await page.locator("dialog.kg-film-dialog[open] [data-kg-film-back]").click();
         await page.evaluate(({series, episode}) => window.KGEpisodePage.open(series, episode, episode.season_number),
             {series: SERIES, episode: EPISODE});
@@ -149,13 +171,19 @@ for (const [locale, text] of Object.entries(copy)) {
         await episode.locator(`[data-kg-follow="${EPISODE_KEY}"]`).click();
         await expect(sheet.getByText(EPISODE.name, {exact: true})).toBeVisible();
         if (locale === "en") await assertEnglishUI(sheet);
+        await chooseDay(sheet, text);
         await save.click();
+        await confirmReminder(sheet, text);
         await expect(toast).toHaveText(text.saved);
 
         const probe = () => page.evaluate(() => window.notificationLocalizationProbe);
         await expect.poll(async () => (await probe()).alarms).toMatchObject([
-            {id: `${FILM_KEY}:${FILM.release_date}:120`, body: text.premiere, title: FILM.title},
-            {id: `${EPISODE_KEY}:${EPISODE.air_date}:0`, body: text.episode, title: SERIES.title}
+            {id: `${FILM_KEY}:${FILM.release_date}:120:v2:${TIMED_FILM.releaseMetadata.at - 7200000}`,
+                at: Date.parse("2026-12-10T10:00:00+01:00"), body: text.premiere, title: FILM.title,
+                reminder: {mode: "exact-relative", minutesBefore: 120}},
+            {id: `${EPISODE_KEY}:${EPISODE.air_date}:0:v2:${Date.parse("2026-12-11T09:00:00Z")}`,
+                at: Date.parse("2026-12-11T09:00:00+01:00"), body: text.episode, title: SERIES.title,
+                reminder: {mode: "date-relative", daysBefore: 0, time: "09:00"}}
         ]);
         publishTrailer();
         await page.evaluate(key => window.KGReleaseFollow.checkTrailer(key), FILM_KEY);
@@ -172,16 +200,20 @@ for (const [locale, text] of Object.entries(copy)) {
         await sheet.getByRole("button", {name: text.info, exact: true}).click();
         await expect(sheet.locator("[data-rs-help]")).toContainText(text.exportHelp);
         if (locale === "en") await assertEnglishUI(sheet);
+        const exportButton = sheet.getByRole("button", {name: text.exports, exact: true});
+        await expect(exportButton).toBeDisabled();
+        await chooseDay(sheet, text);
+        await expect(exportButton).toBeEnabled();
         const pending = page.waitForEvent("download");
-        await sheet.getByRole("button", {name: text.exports, exact: true}).click();
+        await exportButton.click();
         const download = await pending;
         expect(download.suggestedFilename()).toBe("Moven.ics");
         const chunks = [];
         for await (const chunk of await download.createReadStream()) chunks.push(chunk);
         const content = Buffer.concat(chunks).toString("utf8");
         expect(content).toContain(`UID:${FILM_KEY}@moven\r\n`);
-        expect(content).toContain(`SUMMARY:${FILM.title}\r\n`);
-        expect(content).toContain("DTSTART:20261210T090000\r\n");
+        expect(content).toContain(`SUMMARY:${text.reminder}: ${FILM.title}\r\n`);
+        expect(content).toContain("DTSTART:20261210T080000Z\r\n");
         expect(await page.evaluate(() => localStorage.getItem("kg.releaseFollows.v1"))).toBeNull();
         expect(errors).toEqual([]);
     });

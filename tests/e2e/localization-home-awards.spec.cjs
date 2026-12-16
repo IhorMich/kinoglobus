@@ -293,9 +293,10 @@ for (const {locale,film} of [
         await expect(hub.locator("[data-sh-sort]"))
             .toContainText(labels.popularity);
 
-        await expect(hub.locator(".kg-sh-message")
-            .filter({hasText:labels.noResults})
-            .filter({visible:true}).first())
+        // The schedule is fetched only when its section enters the viewport.
+        const schedule = hub.locator("[data-sh-schedule]");
+        await schedule.scrollIntoViewIfNeeded();
+        await expect(schedule.locator(".kg-sh-message"))
             .toHaveText(labels.noResults,{timeout:15000});
 
         console.log("PASS: All four series interface labels");

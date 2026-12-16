@@ -37,7 +37,7 @@ jobs:
         run: npm run test:syntax
 
       - name: Native regression
-        run: npm test
+        run: npm run test:ci
 
       - name: Dependency security
         run: npm audit --audit-level=moderate

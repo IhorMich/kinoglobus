@@ -112,7 +112,13 @@ function harness({posters = true, failures = 0} = {}) {
         }
     };
 
-    vm.runInNewContext(source,context);
+    const html = fs.readFileSync(
+        path.join(__dirname, "../index.html"), "utf8"
+    );
+    const start = html.indexOf("function tmdbRequestErrorText(");
+    const end = html.indexOf("async function spinTop(){", start);
+    assert.ok(start >= 0 && end > start);
+    vm.runInNewContext(html.slice(start, end) + source, context);
 
     return {
         api:window.KGSeriesDiscovery,
@@ -187,7 +193,7 @@ test("FT-04.06 exhausted request budget preserves history",async()=>{
     assert.equal(h.requests.length,3);
     assert.equal(h.presented.length,0);
     assert.deepEqual(h.history(),[]);
-    assert.equal(h.nodes.err.textContent,"Controlled failure");
+    assert.equal(h.nodes.err.textContent,"Не удалось загрузить лауреатов «Эмми». Повторите поиск.");
     assert.equal(h.nodes.go.disabled,false);
     assert.deepEqual(
         h.events,

@@ -1,6 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const values=new Map(),events=[];let failOnce=false;const storage={getItem:k=>values.get(k)||null,setItem(k,v){if(failOnce&&k.startsWith('kgSeries.episodes.')){failOnce=false;throw new Error('quota');}values.set(k,v);this[k]=v;},removeItem(k){values.delete(k);delete this[k];}};const window={KGSeries:{rawId:id=>id-1e12},KGWatchedButtonHtml:()=>'<button data-film-watched>Watched</button>'};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../series-detail.js'),'utf8'),{window,document:{addEventListener(){},querySelectorAll:()=>[],dispatchEvent:e=>events.push(e)},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},localStorage:storage,Set,Map,WeakMap,Date,Number,interfaceLanguage:'ru',uiText:(s,p={})=>s.replace(/\{(\w+)\}/g,(_,k)=>p[k]??''),cname:s=>s,kgBookmarkButton:()=>'<button data-kg-bookmark>Bookmark</button>'});
+const localeSource=fs.readFileSync(path.join(__dirname,'../interface-i18n.js'),'utf8');
+const localeStart=localeSource.indexOf('const interfaceCountFormat');
+const localeEnd=localeSource.indexOf('// Run on static interface markup');
+assert.ok(localeStart>=0 && localeEnd>localeStart);
+vm.runInNewContext(localeSource.slice(localeStart,localeEnd)+'\n'+fs.readFileSync(path.join(__dirname,'../series-detail.js'),'utf8'),{window,document:{addEventListener(){},querySelectorAll:()=>[],dispatchEvent:e=>events.push(e)},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},localStorage:storage,Set,Map,WeakMap,Date,Number,interfaceLanguage:'ru',uiText:(s,p={})=>s.replace(/\{(\w+)\}/g,(_,k)=>p[k]??''),cname:s=>s,kgBookmarkButton:()=>'<button data-kg-bookmark>Bookmark</button>'});
 const detail=window.KGSeriesDetail;
 assert.equal(detail.initialSeason([{season_number:0,episode_count:2},{season_number:1,episode_count:9}]),1);
 assert.equal(detail.initialSeason([{season_number:0,episode_count:2}]),0);

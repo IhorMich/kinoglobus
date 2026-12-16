@@ -90,6 +90,35 @@ async function main(){
            "REVOKE ALL ON SCHEMA moven_refresh_api FROM PUBLIC; GRANT USAGE ON SCHEMA moven_refresh_api TO moven_editorial_worker;\n"+
            read("20261211144423_moven_editorial_storage.sql"));
         sql(dump);
+        // Restore the archived calendar identities in the disposable DB.
+        assert.match(db,/^moven_(source|daily|priority)_[0-9a-f]{16}$/);
+        assert.equal(reference.calendar.length,730);
+        const snapshotCalendar=literal(JSON.stringify(reference.calendar));
+        const snapshotHistory=literal(JSON.stringify(reference.history));
+        sql(`BEGIN;
+            TRUNCATE moven_editorial.editorial_calendar,
+                     moven_editorial.editorial_history;
+            INSERT INTO moven_editorial.editorial_calendar
+                (date,media_type,tmdb_id,category,payload)
+            SELECT (j->>'date')::date,j->>'media',
+                   (j->>'id')::bigint,j->>'category',w.payload
+            FROM jsonb_array_elements(${snapshotCalendar}::jsonb) j
+            JOIN moven_editorial.editorial_works w
+              ON w.media_type=j->>'media'
+             AND w.tmdb_id=(j->>'id')::bigint;
+            INSERT INTO moven_editorial.editorial_history
+                (date,media_type,tmdb_id,payload)
+            SELECT (j->>'date')::date,j->>'media',
+                   (j->>'id')::bigint,
+                   COALESCE(w.payload,'{}'::jsonb)
+            FROM jsonb_array_elements(${snapshotHistory}::jsonb) j
+            LEFT JOIN moven_editorial.editorial_works w
+              ON w.media_type=j->>'media'
+             AND w.tmdb_id=(j->>'id')::bigint;
+            COMMIT;`);
+        assert.equal(Number(sql("SELECT count(*) FROM moven_editorial.editorial_calendar;")),reference.calendar.length);
+        assert.equal(Number(sql("SELECT count(*) FROM moven_editorial.editorial_history;")),reference.history.length);
+        console.log("PASS: archived calendar and history identities restored");
         const today=sql("SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date;");
         const offset=(Date.parse(today)-Date.parse(reference.today))/86400000;
         assert.ok(Number.isInteger(offset));

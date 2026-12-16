@@ -424,7 +424,7 @@ test("28 Successful result carries Oscar metadata",async()=>{
     assert.equal(pool.total,6);
     assert.equal(winner.id,RECENT[0]);
     assert.equal(pool.films.at(-1).id,winner.id);
-    assert.equal(frameOnly,false);
+    assert.equal(frameOnly,undefined);
     assert.equal(s.elements.go.disabled,false);
     assert.equal(s.elements.err.textContent,"");
 });

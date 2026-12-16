@@ -2,46 +2,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const os = require("node:os");
+const editorialFixture = require("./fixtures/editorial-v2.cjs");
 
 const load = () => import(
     "../supabase/functions/_shared/editorial-rolling-calendar.mjs"
 );
 
-const root = path.join(
-    os.homedir(),
-    "Desktop/MOVEN-management/reports"
-);
-
 function fixture(media) {
-    const candidates = ["E","D"].flatMap(category =>
-        JSON.parse(fs.readFileSync(
-            path.join(
-                root,
-                "HOME-DESIGN-13.6.1.KR0biu",
-                `${media}-${category}-pool.json`
-            ),
-            "utf8"
-        )).map(row => ({...row, category}))
-    );
-
-    const data = JSON.parse(fs.readFileSync(
-        path.join(
-            root,
-            "HOME-DESIGN-13.6.3.7A1DbU",
-            "calendar-candidate.json"
-        ),
-        "utf8"
-    ));
-
-    const calendar = data[media].map(row => ({
-        ...row.work,
-        media,
-        category: row.category,
-        date: row.date
-    }));
+    const {calendar, candidates} = editorialFixture(media);
 
     return {
         media,

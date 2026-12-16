@@ -2,9 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const os = require("node:os");
+const editorialFixture = require("./fixtures/editorial-v2.cjs");
 
 const load = () => import(
     "../supabase/functions/_shared/editorial-selection.mjs"
@@ -143,19 +141,8 @@ test("Insufficient category fails without substitution", async () => {
 test("Real V2 catalog: exact quotas and unique works", async () => {
     const {previewSelection, QUOTAS} = await load();
 
-    const root = path.join(
-        os.homedir(),
-        "Desktop/MOVEN-management/reports",
-        "HOME-DESIGN-13.6.1.KR0biu"
-    );
-
     for (const media of ["movie", "tv"]) {
-        const candidates = ["E","D"].flatMap(category =>
-            JSON.parse(fs.readFileSync(
-                path.join(root, `${media}-${category}-pool.json`),
-                "utf8"
-            )).map(row => ({...row, category}))
-        );
+        const {candidates} = editorialFixture(media);
 
         const selected = previewSelection({
             ...context,

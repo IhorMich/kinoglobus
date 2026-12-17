@@ -2,7 +2,7 @@
 
 const {test,expect} =
   require("../helpers/playwright-fixture.cjs");
-const {skipActiveReel} = require("../helpers/reel-controls.cjs");
+const {prepareReelClock, spinAndSkip} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock} =
   require("../helpers/playwright-http-mock.cjs");
@@ -38,6 +38,7 @@ test("FT-04.09 Gold exclusion recovery",async({
     }
   },API_KEY);
 
+  await prepareReelClock(page);
   const response=await page.goto("/",{
     waitUntil:"domcontentloaded"
   });
@@ -493,8 +494,7 @@ test("FT-04.09 Gold exclusion recovery",async({
 
   pass("All four recent series watched before preference changes");
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("fallback-before-exclusion",recent);
 
@@ -545,8 +545,7 @@ test("FT-04.09 Gold exclusion recovery",async({
     window.KGViewingPreferences.set("roulette",false)
   );
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("fallback-after-disable",recent);
 
@@ -562,8 +561,7 @@ test("FT-04.09 Gold exclusion recovery",async({
 
   await exactGold(classic.slice(0,5),6);
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("fresh-era-recovery",classic);
 

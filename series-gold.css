@@ -3,6 +3,18 @@
   padding: 12px 16px 32px; font: var(--kg-type-body)/var(--kg-leading-body) var(--kg-font-interface); color: rgb(var(--kg-on-surface));
 }
 .kg-gold[hidden] { display: none; }
+.kg-gold-glow::before {
+  content: "";
+  position: absolute;
+  inset: -95%;
+  background: radial-gradient(closest-side,
+    rgb(var(--glow-color) / var(--glow-alpha)),
+    rgb(var(--glow-color) / calc(var(--glow-alpha) * .81)) 20%,
+    rgb(var(--glow-color) / calc(var(--glow-alpha) * .42)) 40%,
+    rgb(var(--glow-color) / calc(var(--glow-alpha) * .13)) 60%,
+    rgb(var(--glow-color) / calc(var(--glow-alpha) * .02)) 80%,
+    rgb(var(--glow-color) / 0));
+}
 .kg-gold-region { display: contents; }
 .kg-gold-region > *, .kg-gold-reel, .kg-gold-episode-group { min-inline-size: 0; }
 .kg-gold h1, .kg-gold h2, .kg-gold p { margin: 0; }

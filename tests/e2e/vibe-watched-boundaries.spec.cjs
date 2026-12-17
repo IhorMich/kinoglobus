@@ -598,11 +598,18 @@ for(const scenario of scenarios){
                 '[data-date-preset="today"]'
             ).click();
 
-            await sheet.locator(
+            const confirm=sheet.locator(
                 'button[type="submit"]'
-            ).click();
+            );
+            // The note can scroll independently of the film dialog underneath it.
+            await confirm.evaluate(button=>button.scrollIntoView({
+                block:"center",inline:"nearest",behavior:"instant"
+            }));
+            await expect(confirm).toBeInViewport({ratio:1});
+            await confirm.click();
 
             await expect(sheet).toHaveCount(0);
+            await expect(page.locator("#kg-viewing-note")).toHaveCount(0);
 
             await expect.poll(
                 ()=>isWatched(id)

@@ -1,6 +1,6 @@
 const {test,expect} =
     require("../helpers/playwright-fixture.cjs");
-const {skipActiveReel} = require("../helpers/reel-controls.cjs");
+const {prepareReelClock, spinAndSkip} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock,LOCAL_ORIGIN} =
     require("../helpers/playwright-http-mock.cjs");
@@ -300,6 +300,7 @@ for(const scenario of scenarios.flatMap(
             localStorage.setItem("reelStyle",JSON.stringify(mode));
         },{origin:LOCAL_ORIGIN,mode:scenario.reelMode});
 
+        await prepareReelClock(page);
         const response=await page.goto("/",{
             waitUntil:"domcontentloaded"
         });
@@ -732,16 +733,22 @@ for(const scenario of scenarios.flatMap(
             return rawId;
         }
 
-        await spin.click();
+        const pills=card.locator("[data-vibe-pills]");
+        const geometry=await pills.evaluate(node=>({
+            left:node.getBoundingClientRect().left,
+            right:node.getBoundingClientRect().right,
+            width:document.documentElement.clientWidth
+        }));
+        expect(geometry.left).toBeGreaterThanOrEqual(-1);
+        expect(geometry.right).toBeLessThanOrEqual(geometry.width+1);
 
-        await expect(spin).toBeDisabled();
-        await expect(skip).toBeVisible();
-
-        await expectRealReel();
-
-        pass("Correct reel interface rendered during skip");
-
-        await skipActiveReel(skip);
+        await spinAndSkip(page, async()=>{
+            await spin.click();
+            await expect(spin).toBeDisabled();
+            await expect(skip).toBeVisible();
+            await expectRealReel();
+            pass("Correct reel interface rendered during skip");
+        }, skip);
 
         pass("Roulette starts and skip is usable");
 

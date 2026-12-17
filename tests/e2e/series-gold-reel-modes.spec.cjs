@@ -2,7 +2,7 @@
 
 const {test,expect} =
   require("../helpers/playwright-fixture.cjs");
-const {skipActiveReel} = require("../helpers/reel-controls.cjs");
+const {prepareReelClock, spinAndSkip} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock} =
   require("../helpers/playwright-http-mock.cjs");
@@ -39,6 +39,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
     }
   },API_KEY);
 
+  await prepareReelClock(page);
   const response=await page.goto("/",{
     waitUntil:"domcontentloaded"
   });
@@ -456,9 +457,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
 
   pass(`${mode} roulette prepared with exact recent era`);
 
-  await startSpin();
-
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   pass("Roulette locks launch control and accepts skip");
 
@@ -530,8 +529,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
     window.KGViewingPreferences.set("roulette",true)
   );
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("single-fresh",[15]);
 
@@ -560,8 +558,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
     window.KGViewingPreferences.set("roulette",false)
   );
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("all-watched-fallback",recent);
 
@@ -580,8 +577,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
 
   await exactGold(classic.slice(0,5),6);
 
-  await startSpin();
-  await skipActiveReel(skip);
+  await spinAndSkip(page, startSpin, skip);
 
   await exactWinner("classic-after-cancel",classic);
 

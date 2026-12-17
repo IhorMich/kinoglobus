@@ -158,8 +158,8 @@
       ${sectionLinks()}
       <div class="w-full px-gutter-mobile pt-space-md">
         <div class="relative overflow-hidden rounded-2xl bg-gradient-to-b from-surface-container-high via-surface-panel to-surface-container-lowest p-space-lg shadow-xl shadow-canvas-obsidian/80">
-          <div class="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-cinema-amber-glow blur-3xl pointer-events-none"></div>
-          <div class="absolute -bottom-16 -left-12 w-44 h-44 rounded-full bg-cinema-velvet-glow blur-3xl pointer-events-none"></div>
+          <div class="kg-gold-glow absolute -top-12 -right-12 w-48 h-48 pointer-events-none" style="--glow-color:var(--kg-cinema-amber-glow);--glow-alpha:.19"></div>
+          <div class="kg-gold-glow absolute -bottom-16 -left-12 w-44 h-44 pointer-events-none" style="--glow-color:var(--kg-cinema-velvet-glow);--glow-alpha:.21"></div>
           <div class="relative">
             <div class="kg-gold-cover relative h-56 rounded-2xl overflow-hidden shadow-xl">
               <img src="./assets/series-gold/gold-hero.webp" width="1376" height="768" alt="" class="w-full h-full object-cover object-center">

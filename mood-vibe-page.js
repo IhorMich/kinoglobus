@@ -144,7 +144,7 @@ ${deps.sortBar(state.sort)}
 </section>
 <section class="flex flex-col gap-space-sm">
 <div class="flex items-center justify-between"><h2 class="font-headline-sm text-headline-sm text-primary">${uiText("География и темп")}</h2><span class="font-label-sm text-label-sm text-on-surface-variant">${uiText("{count} подтемы", {count: x.chips.length})}</span></div>
-<div class="flex gap-2 overflow-x-auto pb-1 -mx-margin-mobile px-margin-mobile" data-vibe-pills></div>
+<div class="flex gap-2 overflow-x-auto min-w-0 pb-1" data-vibe-pills></div>
 <div class="flex flex-wrap gap-2">${x.chips.map(c=>`<span class="px-3 py-1.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1.5 shadow-sm"><span class="material-symbols-outlined text-[15px] ${c[1]}">${c[0]}</span> ${esc(uiText(c[2]))}</span>`).join("")}</div>
 </section>
 <section class="flex flex-col gap-space-xs p-space-md rounded-2xl bg-gradient-to-b from-surface-panel to-surface-container-low shadow-[0_16px_36px_rgb(var(--kg-canvas-obsidian)/0.8)] relative overflow-hidden" data-vibe-jewel hidden></section>

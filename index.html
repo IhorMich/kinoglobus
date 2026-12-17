@@ -22,7 +22,7 @@ html.kg-launch-pending body>:not(#kg-launch-splash){visibility:hidden!important;
 <link rel="stylesheet" href="global-search.css?v=3">
 <link rel="stylesheet" href="series-hub.css?v=26">
 <link rel="stylesheet" href="series-calendar.css?v=3">
-<link rel="stylesheet" href="series-gold.css?v=9">
+<link rel="stylesheet" href="series-gold.css?v=10">
 <link rel="stylesheet" href="series-detail.css?v=8">
 <link rel="stylesheet" href="episode-page.css?v=4">
 <link rel="stylesheet" href="release-follow.css?v=5">
@@ -78,6 +78,20 @@ try {
       0%, 100% { transform: translateY(0); opacity: 0.85; }
       50% { transform: translateY(-2px); opacity: 1; }
     }
+    /* Paint soft edges directly instead of blurring three full-size layers on scroll. */
+    .kg-ambient-background .ambient-glow::before {
+      content: "";
+      position: absolute;
+      inset: -45%;
+      background: radial-gradient(closest-side,
+        rgb(var(--glow-color) / var(--glow-alpha)),
+        rgb(var(--glow-color) / calc(var(--glow-alpha) * .91)) 24%,
+        rgb(var(--glow-color) / calc(var(--glow-alpha) * .75)) 38%,
+        rgb(var(--glow-color) / calc(var(--glow-alpha) * .43)) 51%,
+        rgb(var(--glow-color) / calc(var(--glow-alpha) * .17)) 65%,
+        rgb(var(--glow-color) / calc(var(--glow-alpha) * .04)) 80%,
+        rgb(var(--glow-color) / 0));
+    }
     .hint-float {
       animation: hintPulse 2.8s ease-in-out infinite;
     }
@@ -100,9 +114,9 @@ try {
 <!-- Static cinema backdrop -->
 <div class="kg-ambient-background fixed inset-0 pointer-events-none overflow-hidden -z-10 select-none" aria-hidden="true">
 <!-- Ambient Projector Velvet & Amber Glow Orbs -->
-<div class="ambient-glow absolute top-10 -left-20 w-96 h-96 rounded-full bg-cinema-velvet-glow blur-3xl"></div>
-<div class="ambient-glow absolute top-1/3 -right-20 w-[420px] h-[420px] rounded-full bg-cinema-amber-glow blur-3xl" style="animation-delay: -3s;"></div>
-<div class="ambient-glow absolute -bottom-16 left-1/4 w-80 h-80 rounded-full bg-cinema-velvet-deep/40 blur-3xl" style="animation-delay: -5s;"></div>
+<div class="ambient-glow absolute top-10 -left-20 w-96 h-96" style="--glow-color:var(--kg-cinema-velvet-glow);--glow-alpha:.35"></div>
+<div class="ambient-glow absolute top-1/3 -right-20 w-[420px] h-[420px]" style="--glow-color:var(--kg-cinema-amber-glow);--glow-alpha:.28"></div>
+<div class="ambient-glow absolute -bottom-16 left-1/4 w-80 h-80" style="--glow-color:var(--kg-cinema-velvet);--glow-alpha:.4"></div>
 <!-- Tilted Living Poster Columns -->
 <div class="absolute inset-0 flex justify-between px-2 sm:px-6 opacity-[0.14] scale-105">
 <!-- Left Column of Tilted Backdrop Posters -->
@@ -5198,7 +5212,7 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="account-page.js?v=14"></script>
 <script src="mood-vibe-additions.js?v=5"></script>
 <script src="mood-page.js?v=51"></script>
-<script src="mood-vibe-page.js?v=36"></script>
+<script src="mood-vibe-page.js?v=37"></script>
 <script src="oscar-page.js?v=53"></script>
 <script src="oscar-design.js?v=31"></script>
 <script src="curated-collections.js?v=5"></script>
@@ -5216,7 +5230,7 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="series-hub.js?v=37"></script>
 <script src="series-calendar.js?v=5"></script>
 <script src="personal-calendar.js?v=5"></script>
-<script src="series-gold.js?v=10"></script>
+<script src="series-gold.js?v=11"></script>
 <script src="collection-examples.js?v=1"></script>
 <script src="collections.js?v=191"></script>
 <script src="film-interactions.js?v=59"></script>

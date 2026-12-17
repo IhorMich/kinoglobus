@@ -117,6 +117,7 @@ test("FT-01.10.5 Bookmark lifecycle", async ({page, context}) => {
     const closeSheet = async () => {
         await sheet.locator(".kg-vn-close").click();
         await expect(sheet).toHaveCount(0);
+        await expect(page.locator("#kg-viewing-note")).toHaveCount(0);
     };
 
     const confirmSheet = async () => {
@@ -129,6 +130,7 @@ test("FT-01.10.5 Bookmark lifecycle", async ({page, context}) => {
         ).click();
 
         await expect(sheet).toHaveCount(0);
+        await expect(page.locator("#kg-viewing-note")).toHaveCount(0);
     };
 
     const bookmarkIds = [film.id, other.id];

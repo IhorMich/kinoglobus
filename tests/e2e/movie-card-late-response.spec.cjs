@@ -292,7 +292,7 @@ async ({page, context}) => {
             request => request.status === null
         )).toBe(true);
 
-        expect(await page.evaluate(() =>
+        await expect.poll(() => page.evaluate(() =>
             window.__ft050142Closed.node.isConnected
         )).toBe(false);
 

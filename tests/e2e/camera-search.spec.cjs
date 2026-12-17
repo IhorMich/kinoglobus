@@ -206,6 +206,9 @@ async ({page,context}) => {
     await page.addInitScript(origin => {
         if (location.origin !== origin) return;
 
+        // Sample real camera motion without the high-resolution globe textures
+        // competing with the animated film reel on software-rendered WebKit.
+        localStorage.setItem("kgGlobeQuality", "economy");
         localStorage.setItem(
             "tmdbKey",
             JSON.stringify("moven-test-key")
@@ -835,7 +838,12 @@ const diagnosticFilter =
             const previousDetails = details.length;
             const previouslyLoaded = new Set(details);
 
-            // Establish the viewport before recording the entire repeat action.
+            // Finish initial layout before timing the repeat, including its click.
+            await expect(card).not.toHaveClass(/\bveiled\b/);
+            await repeat.evaluate(async button => {
+                await document.fonts.ready;
+                button.scrollIntoView({block: "center", behavior: "instant"});
+            });
             await repeat.click({trial: true});
             const repeatCameraBefore =
                 await cameraSnapshot();

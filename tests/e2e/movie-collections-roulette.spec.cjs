@@ -15,7 +15,8 @@ const {API_KEY} =
 test("FT-04.01 Movie collection roulette",async({
   page,context
 })=>{
-  test.setTimeout(180000);
+  // This includes 13 separate watch confirmations and the exhausted collection.
+  test.setTimeout(test.info().project.use.browserName === "webkit" ? 300000 : 180000);
 
   const errors=[];
   const requests=[];

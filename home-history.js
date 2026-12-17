@@ -18,7 +18,88 @@
     }
     return out;
   }
-  if(typeof module==='object'&&module.exports){module.exports={selectCards,lang,dayValid};return;}
+
+  const publicHistoryEndpoint =
+    'https://touqlmbgqmvihimjhaam.supabase.co/rest/v1/rpc/moven_history_today';
+
+  function publicHistoryOrigin(root){
+    const location=root.location;
+    if(!location)return false;
+    if(location.origin==='https://ihormich.github.io' &&
+       /^\/kinoglobus(?:\/|$)/.test(location.pathname))return true;
+    return location.hostname==='localhost' &&
+      root.Capacitor?.isNativePlatform?.()===true;
+  }
+
+  function publicHistoryKey(key){
+    if(typeof key!=='string')return false;
+    if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return true;
+    try{
+      const payload=key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+      const data=JSON.parse(atob(payload));
+      return data.role==='anon' && data.ref==='touqlmbgqmvihimjhaam';
+    }catch{return false;}
+  }
+
+  function createPublicHistoryTransport({
+    fetcher,publicKey,now=isoDay,timeoutMs=10000
+  }){
+    if(typeof fetcher!=='function'||!publicHistoryKey(publicKey)){
+      throw Error('Invalid public history configuration');
+    }
+    const headers={
+      apikey:publicKey,
+      'Content-Type':'application/json'
+    };
+    if(!publicKey.startsWith('sb_publishable_')){
+      headers.Authorization='Bearer '+publicKey;
+    }
+
+    return async({media,language,day,signal})=>{
+      if(!['movie','tv'].includes(media)||
+         !languages.includes(language)||
+         !dayValid(day)||day!==now()||signal?.aborted){
+        throw Error('Invalid history request');
+      }
+
+      const controller=new AbortController();
+      const abort=()=>controller.abort();
+
+      signal?.addEventListener('abort',abort,{once:true});
+      const timer=setTimeout(abort,timeoutMs);
+
+      try{
+        const response=await fetcher(publicHistoryEndpoint,{
+          method:'POST',
+          headers,
+          body:JSON.stringify({
+            p_media_type:media,p_language:language
+          }),
+          cache:'no-store',
+          credentials:'omit',
+          redirect:'error',
+          signal:controller.signal
+        });
+
+        if(!response.ok)throw Error('History API unavailable');
+
+        const rows=await response.json();
+
+        if(controller.signal.aborted||day!==now()||
+           !Array.isArray(rows)||rows.length>12||
+           rows.some(row=>dayValid(row?.release_date)&&
+             row.release_date.slice(5)!==day.slice(5))){
+          throw Error('Invalid or stale history response');
+        }
+
+        return rows;
+      }finally{
+        clearTimeout(timer);
+        signal?.removeEventListener('abort',abort);
+      }
+    };
+  }
+  if(typeof module==='object'&&module.exports){module.exports={selectCards,lang,dayValid,createPublicHistoryTransport,publicHistoryOrigin};return;}
   const states=new Map(),cache=new Map();let snapshot=null,snapshotPending=null;
   const loopback=['localhost','127.0.0.1','[::1]'].includes(root.location.hostname);
   // Same-origin local live preview; the 4173 regression fixture remains isolated.
@@ -37,6 +118,14 @@
         return data.rows;
       }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
     };
+  }
+
+  if(publicHistoryOrigin(root) &&
+     typeof root.KGHistoryPublicTransport!=='function'){
+    root.KGHistoryPublicTransport=createPublicHistoryTransport({
+      fetcher:root.fetch.bind(root),
+      publicKey:"sb_publishable_Zgl5TxKdc1XEBALiND_2ww_YqTlQsjv"
+    });
   }
   const transport=()=>typeof root.KGHistoryPublicTransport==='function'?root.KGHistoryPublicTransport:null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);

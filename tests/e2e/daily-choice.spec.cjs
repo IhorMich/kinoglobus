@@ -690,7 +690,9 @@ test("FT-02.07 daily choice and rotation",
     // disabling application animations.
 
     async function styleSample(){
-      return root.evaluate((el,selectors)=>{
+      return root.evaluate(async (el,selectors)=>{
+        // In WebKit a finished transition may still expose the previous frame.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         const nodes=[
           el.querySelector(selectors[0]),
           el.querySelector(selectors[1]),
@@ -754,6 +756,14 @@ test("FT-02.07 daily choice and rotation",
         )
       );
 
+      const bookmark=sample[2];
+      if(bookmark.pressed==="false"){
+        const surface="rgb("+bookmark.surface.split(/\s+/).join(", ")+")";
+        if(bookmark.background!==surface){
+          stableSamples=0;
+          return false;
+        }
+      }
       const signature=JSON.stringify(sample);
 
       if(transitioning){

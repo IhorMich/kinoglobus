@@ -355,7 +355,8 @@ async function gradientSamples(page, selector) {
 
 
 test("HOME-DESIGN-11 six themes on Movie, TV and the release calendar", async ({page, context}, testInfo) => {
-    test.setTimeout(110000);
+    // The full matrix measures 18 rendered views. Keep per-view limits intact.
+    test.setTimeout(testInfo.project.use.browserName === "webkit" ? 240000 : 110000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await installHttpMock(context);

@@ -429,7 +429,7 @@ async ({page, context}) => {
         expect(pending(first)).toBe(true);
         expect(first.released).toBe(false);
 
-        expect(await page.evaluate(() =>
+        await expect.poll(() => page.evaluate(() =>
             window.__ft050143A.node.isConnected
         )).toBe(false);
 

@@ -1,5 +1,6 @@
 const {test,expect} =
     require("../helpers/playwright-fixture.cjs");
+const {skipActiveReel} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock,LOCAL_ORIGIN} =
     require("../helpers/playwright-http-mock.cjs");
@@ -740,7 +741,7 @@ for(const scenario of scenarios.flatMap(
 
         pass("Correct reel interface rendered during skip");
 
-        await skip.click();
+        await skipActiveReel(skip);
 
         pass("Roulette starts and skip is usable");
 

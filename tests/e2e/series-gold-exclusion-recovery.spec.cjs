@@ -2,6 +2,7 @@
 
 const {test,expect} =
   require("../helpers/playwright-fixture.cjs");
+const {skipActiveReel} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock} =
   require("../helpers/playwright-http-mock.cjs");
@@ -493,7 +494,7 @@ test("FT-04.09 Gold exclusion recovery",async({
   pass("All four recent series watched before preference changes");
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("fallback-before-exclusion",recent);
 
@@ -545,7 +546,7 @@ test("FT-04.09 Gold exclusion recovery",async({
   );
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("fallback-after-disable",recent);
 
@@ -562,7 +563,7 @@ test("FT-04.09 Gold exclusion recovery",async({
   await exactGold(classic.slice(0,5),6);
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("fresh-era-recovery",classic);
 

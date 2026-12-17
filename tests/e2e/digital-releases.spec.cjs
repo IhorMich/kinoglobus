@@ -81,6 +81,7 @@ test("FT-02.04 digital releases and recovery",
 
   await context.addInitScript(key => {
     if (location.origin === "http://127.0.0.1:4173") {
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem("tmdbKey", JSON.stringify(key));
     }
   }, API_KEY);
@@ -146,6 +147,8 @@ test("FT-02.04 digital releases and recovery",
 
   const before = requests.length;
 
+  await retry.evaluate(button => button.scrollIntoView({block:"center",behavior:"instant"}));
+  await retry.click({trial:true});
   await retry.click();
 
   await expect.poll(() => requests.length, {

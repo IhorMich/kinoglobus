@@ -661,7 +661,7 @@ async ({page, context}) => {
         const firstNode=await card.elementHandle();
 
         await closeMovie();
-        expect(await firstNode.evaluate(el=>el.isConnected))
+        await expect.poll(() => firstNode.evaluate(el=>el.isConnected))
             .toBe(false);
 
         pass("Partial card keeps user controls and closes normally");

@@ -635,7 +635,7 @@ async ({page, context}) => {
 
         await closeMovie();
 
-        expect(await oldNode.evaluate(el=>el.isConnected))
+        await expect.poll(() => oldNode.evaluate(el=>el.isConnected))
             .toBe(false);
 
         console.log("SETUP: Failed auxiliary sections do not prevent normal card closing");

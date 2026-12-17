@@ -572,7 +572,7 @@ async ({page, context}) => {
 
         await closeMovie();
 
-        expect(await page.evaluate(() =>
+        await expect.poll(() => page.evaluate(() =>
             window.__ft050171FailedNode.isConnected
         )).toBe(false);
 

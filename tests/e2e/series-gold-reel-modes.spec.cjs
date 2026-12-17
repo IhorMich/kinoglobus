@@ -2,6 +2,7 @@
 
 const {test,expect} =
   require("../helpers/playwright-fixture.cjs");
+const {skipActiveReel} = require("../helpers/reel-controls.cjs");
 
 const {installHttpMock} =
   require("../helpers/playwright-http-mock.cjs");
@@ -457,7 +458,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
 
   await startSpin();
 
-  await skip.click();
+  await skipActiveReel(skip);
 
   pass("Roulette locks launch control and accepts skip");
 
@@ -530,7 +531,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
   );
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("single-fresh",[15]);
 
@@ -560,7 +561,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
   );
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("all-watched-fallback",recent);
 
@@ -580,7 +581,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
   await exactGold(classic.slice(0,5),6);
 
   await startSpin();
-  await skip.click();
+  await skipActiveReel(skip);
 
   await exactWinner("classic-after-cancel",classic);
 

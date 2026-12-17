@@ -1,4 +1,5 @@
 name: MOVEN CI
+run-name: MOVEN CI · ${{ github.event_name == 'workflow_dispatch' && 'Full release' || 'Fast' }} · ${{ github.ref_name }}
 
 on:
   push:
@@ -11,8 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: moven-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A push must never cancel a release check on the same branch.
+  group: moven-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   native:
@@ -42,7 +44,49 @@ jobs:
       - name: Dependency security
         run: npm audit --audit-level=moderate
 
+  fast:
+    if: github.event_name != 'workflow_dispatch'
+    name: Fast browser tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop-chromium
+            browser: chromium
+          - project: mobile-samsung
+            browser: chromium
+          - project: mobile-iphone
+            browser: webkit
+          - project: tablet-ipad
+            browser: webkit
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '23.9.0'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run fast browser checks
+        env:
+          MOVEN_CI_MATRIX: "1"
+        run: >-
+          npx playwright test --test-list=tests/ci-fast.txt
+          --project="${{ matrix.project }}" --workers=1 --reporter=list
+
   browser:
+    if: github.event_name == 'workflow_dispatch'
     name: Browser and accessibility tests (${{ matrix.project }}, ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 90

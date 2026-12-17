@@ -1,0 +1,22 @@
+[desktop-chromium] › smoke.spec.cjs
+[desktop-chromium] › application-startup.spec.cjs
+[desktop-chromium] › accessibility.spec.cjs
+[desktop-chromium] › navigation.spec.cjs
+[desktop-chromium] › global-search.spec.cjs
+[desktop-chromium] › hall-of-fame-recovery.spec.cjs
+[desktop-chromium] › offline-recovery.spec.cjs
+
+[mobile-samsung] › vibe-watched-boundaries.spec.cjs
+[mobile-samsung] › home-audit-collection-startup.spec.cjs
+[mobile-samsung] › horizontal-scroll.spec.cjs
+[mobile-samsung] › home-audit-history.spec.cjs
+[mobile-samsung] › home-calendar-shortcuts.spec.cjs
+
+[mobile-iphone] › application-startup.spec.cjs
+[mobile-iphone] › camera-search.spec.cjs
+[mobile-iphone] › horizontal-scroll.spec.cjs
+[mobile-iphone] › global-search-network.spec.cjs
+
+[tablet-ipad] › cinema-releases.spec.cjs
+[tablet-ipad] › home-audit-daily-parity.spec.cjs
+[tablet-ipad] › navigation.spec.cjs

@@ -1694,14 +1694,15 @@ rotatingGroup.add(flagPinGroup);
         }
       }
 
-      // The full-screen film dialog completely covers the WebGL canvas.
-      // Its live collection updates on open and close, including nested cards.
+      // Pause WebGL behind modal views, including the viewing sheet's backdrop.
+      // The live collection also tracks nested film cards.
       const filmDialogs = document.getElementsByClassName('kg-film-dialog');
       const coveredByDialog = () => filmDialogs.length > 0 ||
         document.getElementById("journey")?.open ||
         document.getElementById("kg-hall-of-fame")?.open ||
         document.getElementById("kg-viewing-history")?.open ||
-        document.getElementById("kg-viewing-statistics")?.open;
+        document.getElementById("kg-viewing-statistics")?.open ||
+        document.getElementById("kg-viewing-note")?.open;
       let globeInView = true;
       const globeVisibility = new IntersectionObserver(([entry]) => {
         globeInView = entry.isIntersecting;
@@ -5217,14 +5218,14 @@ console.info("[Moven: Explore] Bridge v6 ready");
 <script src="personal-calendar.js?v=5"></script>
 <script src="series-gold.js?v=10"></script>
 <script src="collection-examples.js?v=1"></script>
-<script src="collections.js?v=190"></script>
+<script src="collections.js?v=191"></script>
 <script src="film-interactions.js?v=59"></script>
 <script src="hall-of-fame.js?v=9"></script>
 <script src="bookmarks-page.js?v=9"></script>
 <script src="viewing-statistics.js?v=2"></script>
 <script src="viewing-history-page.js?v=7"></script>
 <script src="review-editor.js?v=2"></script>
-<script src="reviews-page.js?v=6"></script>
+<script src="reviews-page.js?v=7"></script>
 <script src="global-search.js?v=22"></script>
 <script src="home-releases.js?v=32"></script>
 <script src="home-recommendations.js?v=5"></script>

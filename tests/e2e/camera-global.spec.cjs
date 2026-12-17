@@ -730,8 +730,15 @@ async ({page,context}) => {
 
         pass("Globe stopped");
 
-        // Result presentation can scroll the WebGL canvas out of view.
-        // Animation intentionally pauses there, so observe it while visible.
+        // Global selection frames the country at 4.75 and then calls dollyBack.
+        // Inspect the recorded render, since the hold ends before the film opens.
+        const focusFrame = (await cameraSnapshot()).samples.find(
+            s => s.frame > cameraBefore.frames && Math.abs(s.z - 4.75) < 0.02
+        );
+        expect(focusFrame, "A rendered frame must focus on the winning country").toBeDefined();
+        expect(focusFrame.z).toBeCloseTo(4.75, 1);
+
+        // A hidden canvas pauses the return animation until it is visible again.
         await page.locator("#earth-webgl-canvas").scrollIntoViewIfNeeded();
         await expect(page.locator("#earth-webgl-canvas")).toBeInViewport();
 
@@ -740,8 +747,12 @@ async ({page,context}) => {
                 () => window.__globeTest.cameraZ
             ),
             {timeout:30000}
-        ).toBeCloseTo(4.75, 1);
+        ).toBeCloseTo(5.45, 1);
 
+        await expect.poll(async () => {
+            const current = await cameraSnapshot();
+            return current.frames > focusFrame.frame && Math.abs(current.z - 5.45) < 0.02;
+        }, {timeout: 30000}).toBe(true);
         const cameraAfter = await cameraSnapshot();
 
         const searchFrames = cameraAfter.samples.filter(
@@ -758,7 +769,7 @@ async ({page,context}) => {
         ).toBe(true);
 
         expect(
-            Math.abs(cameraAfter.z - 4.75)
+            Math.abs(cameraAfter.z - 5.45)
         ).toBeLessThan(0.02);
 
         expect(cameraAfter.lost).toBe(0);
@@ -767,6 +778,7 @@ async ({page,context}) => {
             "CAMERA_SEARCH_TELEMETRY:",
             JSON.stringify({
                 before:cameraBefore.z,
+                focus:focusFrame.z,
                 after:cameraAfter.z,
                 frames:searchFrames.length,
                 minZ:Math.min(...searchFrames.map(s=>s.z)),

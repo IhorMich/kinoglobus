@@ -26,15 +26,11 @@ test("FT-02.04 digital releases and recovery",
 
   page.on("pageerror", e => errors.push(e.message));
 
+  // The runner may be in UTC while the emulated browser is in Warsaw.
+  // Pin a Warsaw midnight boundary and calculate calendar days independently.
+  await page.clock.setFixedTime(new Date("2026-12-16T23:15:00Z"));
   function day(offset) {
-    const d = new Date();
-    d.setDate(d.getDate() + offset);
-
-    return [
-      d.getFullYear(),
-      String(d.getMonth()+1).padStart(2,"0"),
-      String(d.getDate()).padStart(2,"0")
-    ].join("-");
+    return new Date(Date.UTC(2026, 11, 17 + offset)).toISOString().slice(0, 10);
   }
 
   await installHttpMock(context, {

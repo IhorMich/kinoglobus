@@ -30,6 +30,7 @@ test("FT-04.09 Gold daily and viewing progress",async({
 
   await context.addInitScript(key=>{
     if(location.origin==="http://127.0.0.1:4173"){
+      localStorage.setItem("kgGlobeQuality", "economy");
       (sessionStorage.getItem("movenGoldReload")!=="1") && localStorage.setItem(
         "tmdbKey",JSON.stringify(key)
       );

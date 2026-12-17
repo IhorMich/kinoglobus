@@ -263,7 +263,7 @@ console.log("PASS: Actual launch completed");
 
     const monitor = request => {
       if (request.url().includes(
-        "api.themoviedb.org/3/discover/"
+        "api.themoviedb.org/3/discover/" + type + "?"
       )) {
         networkRequests.push(request.url());
       }

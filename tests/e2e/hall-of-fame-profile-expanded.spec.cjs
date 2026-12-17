@@ -410,6 +410,7 @@ test("FT-04.10 Hall expanded person profile",async({page,context,baseURL})=>{
 
     if(location.origin!==origin)return;
 
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem(
       "tmdbKey",JSON.stringify("moven-test-key")
     );

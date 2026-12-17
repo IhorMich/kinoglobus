@@ -37,14 +37,18 @@ test("Oscar search and independent language cache",
     // Navigating while the catalogue is hydrating can abort unrelated detail
     // fetches in WebKit. Track them without filtering any page errors.
     const detailsInFlight = new Set();
+    let lastDetailActivity = 0;
     page.on("request", request => {
         const url = new URL(request.url());
         if (url.hostname === "api.themoviedb.org" &&
             /^\/3\/(movie|tv)\/\d+$/.test(url.pathname)) {
+            lastDetailActivity = Date.now();
             detailsInFlight.add(request);
         }
     });
-    const finished = request => detailsInFlight.delete(request);
+    const finished = request => {
+        if (detailsInFlight.delete(request)) lastDetailActivity = Date.now();
+    };
     page.on("requestfinished", finished);
     page.on("requestfailed", finished);
 
@@ -259,7 +263,10 @@ test("Oscar search and independent language cache",
     }
 
     async function setLocale(locale,film){
-        await expect.poll(() => detailsInFlight.size, {timeout: 15000}).toBe(0);
+        // Hydration sends requests in batches. A momentary empty set between
+        // batches is not sufficient to navigate away from the previous language.
+        await expect.poll(() => detailsInFlight.size === 0 &&
+            Date.now() - lastDetailActivity >= 750, {timeout: 15000}).toBe(true);
         await page.evaluate(({locale,film})=>{
             localStorage.setItem(
                 "kgInterfaceLanguage",

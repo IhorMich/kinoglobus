@@ -435,6 +435,7 @@ test("FT-04.10 Hall person and search API recovery",async({page,context,baseURL}
 
     if(location.origin!==origin)return;
 
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem(
       "tmdbKey",JSON.stringify("moven-test-key")
     );

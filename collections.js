@@ -761,6 +761,9 @@ async function loadMeta(t,force=false){
     try{
       const d=await loadTheme(t,1,force);
     if(d._stale||d._partial){if(m&&!force)return m;throw new Error("Метаданные подборки временно недоступны.");}
+      // Opening the collection can finish a two-page load while this preview
+      // is pending. Preserve the newer list of IDs and watched counters.
+      if(META[t.id] && META[t.id]!==m)return META[t.id];
       const meta=saveThemeMeta(t,d);metaRetryAfter.delete(t.id);
       return meta;
     }catch(error){metaRetryAfter.set(t.id,Date.now()+15*60*1000);throw error;}

@@ -24,6 +24,7 @@ test("FT-02.09 Series feed pagination", async ({
   await installHttpMock(context);
 
   await context.addInitScript(key => {
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem("tmdbKey", JSON.stringify(key));
     localStorage.setItem("kgSeriesMode", "original");
   }, API_KEY);

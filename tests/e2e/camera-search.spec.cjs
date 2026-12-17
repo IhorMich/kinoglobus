@@ -835,6 +835,8 @@ const diagnosticFilter =
             const previousDetails = details.length;
             const previouslyLoaded = new Set(details);
 
+            // Establish the viewport before recording the entire repeat action.
+            await repeat.click({trial: true});
             const repeatCameraBefore =
                 await cameraSnapshot();
 
@@ -882,6 +884,8 @@ const diagnosticFilter =
                 console.log("DETAIL_SOURCE: NETWORK", next.id);
             }
 
+            await expect(card.locator('[data-selected-film="' + next.id + '"]'))
+                .toBeVisible({timeout: 30000});
             await expect(card).toContainText(next.title);
 
             expect(

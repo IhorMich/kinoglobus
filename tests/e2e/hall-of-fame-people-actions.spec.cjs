@@ -364,6 +364,7 @@ test("FT-04.10 Hall favorite people and follow lifecycle",async({page,context,ba
 
     if(location.origin!==origin)return;
 
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem(
       "tmdbKey",JSON.stringify("moven-test-key")
     );

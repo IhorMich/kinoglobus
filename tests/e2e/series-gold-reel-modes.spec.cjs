@@ -31,6 +31,7 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
 
   await context.addInitScript(key=>{
     if(location.origin==="http://127.0.0.1:4173"){
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem(
         "tmdbKey",JSON.stringify(key)
       );
@@ -431,8 +432,10 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
     return i;
   }
 
-  async function closeReel(){
-
+  async function closeReel(active=false){
+    // Stop the page's smooth scroll without changing the reel animation.
+    await close.evaluate(button => button.scrollIntoView({block:"center",behavior:"instant"}));
+    if(active)await expect(spin).toHaveAttribute("aria-busy","true");
     await close.click();
 
     await expect(reel).toBeHidden();
@@ -567,8 +570,8 @@ test(`FT-04.09 Gold TV reel ${mode}`,async({
 
   await startSpin();
 
-  // Cancel an active animation, not an already completed one.
-  await closeReel();
+  // Cancel while the reel is still spinning.
+  await closeReel(true);
 
   pass("Closing active roulette cancels animation and unlocks controls");
 

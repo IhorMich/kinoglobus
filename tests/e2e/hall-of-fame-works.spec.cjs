@@ -476,6 +476,7 @@ test("FT-04.10 Hall movie and TV detail navigation",async({page,context,baseURL}
 
     if(location.origin!==origin)return;
 
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem(
       "tmdbKey",JSON.stringify("moven-test-key")
     );

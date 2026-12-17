@@ -44,6 +44,7 @@ test("HOME-DESIGN-09 service logos and regional availability", async ({page, con
     await context.route("**/moven-provider-working.png", route => route.fulfill({contentType: "image/png", body: png}));
     await context.addInitScript(key => {
         if (location.origin === "http://127.0.0.1:4173") {
+            localStorage.setItem("kgGlobeQuality", "economy");
             localStorage.setItem("tmdbKey", JSON.stringify(key));
             localStorage.setItem("kgWatchRegion", JSON.stringify("PL"));
         }
@@ -67,7 +68,11 @@ test("HOME-DESIGN-09 service logos and regional availability", async ({page, con
     await page.locator("#kg-mode-series").click();
     const netflixTile = page.locator('#kg-series-hub [data-sh-platform="netflix"]');
     const appleTile = page.locator('#kg-series-hub [data-sh-platform="apple"]');
-    await expect(netflixTile.locator("img")).toHaveAttribute("hidden", "");
+    // Loading providers replaces the placeholder buttons. Target the hydrated image.
+    const netflixImage = netflixTile.locator('img[src$="/moven-provider-broken.png"]');
+    await expect(netflixImage).toBeAttached({timeout:15000});
+    await netflixImage.evaluate(image => image.closest("button").scrollIntoView({block:"center",behavior:"instant"}));
+    await expect(netflixTile.locator("img")).toHaveAttribute("hidden", "", {timeout: 15000});
     await expect(netflixTile.locator(".kgw-service-fallback")).toBeVisible();
     await expect(netflixTile).toHaveAccessibleName("Netflix");
     await expect(appleTile.locator("img")).toBeVisible();

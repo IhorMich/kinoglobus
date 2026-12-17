@@ -103,6 +103,7 @@ test("FT-04.01 Movie collection watched filtering",async({
 
   await context.addInitScript(key=>{
     if(location.origin==="http://127.0.0.1:4173"){
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem(
         "tmdbKey",JSON.stringify(key)
       );
@@ -135,9 +136,13 @@ test("FT-04.01 Movie collection watched filtering",async({
   await catalog.locator("#cat-search")
     .fill("Итальянские комедии");
 
-  await catalog.locator(
+  const itcom = catalog.locator(
     '[data-t="itcom"].collection-card .kg-catalog-title button'
-  ).click();
+  );
+  await expect(itcom).toHaveText("Итальянские комедии");
+  await itcom.evaluate(button => button.scrollIntoView({block:"center", behavior:"instant"}));
+  await itcom.click({trial:true});
+  await itcom.click();
 
   await expect(detail).toBeVisible();
 

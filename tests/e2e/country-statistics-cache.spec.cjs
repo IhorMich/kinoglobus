@@ -7,6 +7,10 @@ test('FT-01.12 Country statistics persistent cache and TTL', async ({page,contex
   const pass=s=>{checks++;console.log('PASS:',s);};
   page.on('pageerror',e=>errors.push(e.message));
   const ttl=86400000, start=Date.now();
+  // Opening the rating after a background failure starts a second retry cycle.
+  // Deliver the failure while the panel is open to test exactly one cycle.
+  let releaseFailure;
+  const panelReady=new Promise(resolve=>{releaseFailure=resolve;});
   const films=code=>Array.from({length:25},(_,i)=>({id:(code==='IT'?997000:998000)+(code==='IT'?revision*100:0)+i,title:`Cache ${code} ${i}`,original_title:`Cache ${code} ${i}`,adult:false,vote_average:code==='FR'?5:revision?9:7,vote_count:100,popularity:100-i,release_date:code==='FR'?'1975-01-01':revision?'2020-01-01':'1980-01-01',origin_country:[code],genre_ids:[],poster_path:null,overview:''}));
   await installHttpMock(context);
   await page.route('https://api.themoviedb.org/3/**',async route=>{
@@ -15,9 +19,10 @@ test('FT-01.12 Country statistics persistent cache and TTL', async ({page,contex
     const n=Number(u.searchParams.get('page')||1), stat=u.searchParams.get('sort_by')==='vote_count.desc';
     if(stat)requests.push({code,n});
     const bad=stat&&code==='IT'&&n===2&&fail;
+    if(bad)await panelReady;
     await route.fulfill({status:bad?503:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(bad?{status_message:'Synthetic failure'}:{page:n,total_pages:2,total_results:25,results:films(code).slice((n-1)*20,n*20)})});
   });
-  await page.addInitScript(origin=>{if(location.origin!==origin)return;localStorage.setItem('tmdbKey',JSON.stringify('moven-test-key'));localStorage.setItem('watched','[]');localStorage.setItem('visited','{}');localStorage.setItem('kgBookmarks','[]');},LOCAL_ORIGIN);
+  await page.addInitScript(origin=>{if(location.origin!==origin)return;localStorage.setItem('kgGlobeQuality','economy');localStorage.setItem('tmdbKey',JSON.stringify('moven-test-key'));localStorage.setItem('watched','[]');localStorage.setItem('visited','{}');localStorage.setItem('kgBookmarks','[]');},LOCAL_ORIGIN);
   await page.clock.setFixedTime(new Date(start));
   const root=page.locator('#journey #kg-country-app'), detail=page.locator('#journey #kgc-passport-detail');
   const tile=s=>root.locator(`[data-passport-section="${s}"]`);
@@ -25,7 +30,17 @@ test('FT-01.12 Country statistics persistent cache and TTL', async ({page,contex
   const pages=code=>requests.filter(r=>r.code===code).map(r=>r.n);
   async function boot(reload=false){const r=await (reload?page.reload({waitUntil:'domcontentloaded'}):page.goto('/',{waitUntil:'domcontentloaded'}));expect(r.status()).toBe(200);
     await expect(page.locator("#kg-launch-splash")).toHaveCount(0, {timeout: 15000});
-    await page.locator('body > nav.kg-bottom-nav [data-view="journey"]').click();await root.locator('.kgc-catalog-link[data-open-catalog="all"]').click();}
+    const journey = page.locator('body > nav.kg-bottom-nav [data-view="journey"]');
+    await expect(journey).toBeInViewport();
+    if (test.info().project.use.hasTouch) await journey.tap();
+    else await journey.click();
+    await expect(page.locator("#journey[open]")).toBeVisible();
+    const catalog = root.locator('.kgc-catalog-link[data-open-catalog="all"]');
+    await catalog.evaluate(button=>button.scrollIntoView({block:"center",behavior:"instant"}));
+    await expect(catalog).toBeInViewport();
+    if (test.info().project.use.hasTouch) await catalog.tap();
+    else await catalog.click();
+  }
   async function open(code){await root.locator('#kgc-catalog-search').fill(code==='IT'?'Италия':'Франция');await root.locator(`[data-catalog-country="${code}"] [data-open-country="${code}"]`).click();await expect(root).toHaveAttribute('data-code',code);await tile('rating').click();}
   async function rating(value){await expect(detail.locator('.kgc-stat-number')).toHaveText(value,{timeout:30000});}
   async function back(){await detail.locator('[data-passport-back]').click();await root.locator('[data-atlas-back]').first().click();await expect(root).toHaveAttribute('data-page','catalog');}
@@ -40,7 +55,10 @@ test('FT-01.12 Country statistics persistent cache and TTL', async ({page,contex
   revision=1;await page.clock.setFixedTime(new Date(start+ttl));await boot(true);await open('IT');await rating('9,0');expect(pages('IT')).toEqual([1,2,1,2]);pass('Cache refresh at TTL boundary');
   await detail.locator('[data-passport-back]').click();await tile('epochs').click();await expect(detail.locator('.kgc-stat-number')).toHaveText('2020 — 2020');expect(count('IT')).toBe(4);pass('Refreshed rating and epochs');
   saved=await stored('IT');expect(saved.meta.time).toBe(start+ttl);expect(saved.record.films.map(f=>f.id).sort((a,b)=>a-b)).toEqual(films('IT').map(f=>f.id));pass('Refreshed catalogue persisted');
-  revision=2;fail=true;await page.clock.setFixedTime(new Date(start+2*ttl));await boot(true);await open('IT');await expect(detail.locator('[data-statistics-retry]')).toBeVisible({timeout:30000});expect(pages('IT').slice(4)).toEqual([1,2,2,2]);fail=false;await detail.locator('[data-statistics-retry]').click();await rating('9,0');expect(pages('IT').slice(4)).toEqual([1,2,2,2,2]);expect((await stored('IT')).record.films.map(f=>f.id).sort((a,b)=>a-b)).toEqual(films('IT').map(f=>f.id));pass('Failed partial download resumes missing page only');
+  revision=2;fail=true;await page.clock.setFixedTime(new Date(start+2*ttl));await boot(true);await open('IT');
+  await expect(detail).toBeVisible();
+  releaseFailure();
+  await expect(detail.locator('[data-statistics-retry]')).toBeVisible({timeout:30000});expect(pages('IT').slice(4)).toEqual([1,2,2,2]);fail=false;await detail.locator('[data-statistics-retry]').click();await rating('9,0');expect(pages('IT').slice(4)).toEqual([1,2,2,2,2]);expect((await stored('IT')).record.films.map(f=>f.id).sort((a,b)=>a-b)).toEqual(films('IT').map(f=>f.id));pass('Failed partial download resumes missing page only');
   expect(errors).toEqual([]);pass('No JavaScript errors');
   console.log('CHECKS_PASSED:',checks);console.log('PAGE_ERRORS:',errors.length);console.log('FT_01_12_CACHE_PASS');
 });

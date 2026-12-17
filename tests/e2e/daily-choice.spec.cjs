@@ -63,6 +63,7 @@ test("FT-02.07 daily choice and rotation",
 
   await context.addInitScript(key => {
     if (location.origin === "http://127.0.0.1:4173") {
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem("tmdbKey", JSON.stringify(key));
     }
   }, API_KEY);

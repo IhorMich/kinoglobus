@@ -147,6 +147,7 @@ test("FT-02.08 TV recommendations activation and recovery",
     await installHttpMock(context);
 
     await context.addInitScript(key => {
+        localStorage.setItem("kgGlobeQuality", "economy");
         localStorage.setItem(
             "tmdbKey",
             JSON.stringify(key)

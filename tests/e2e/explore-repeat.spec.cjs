@@ -518,6 +518,9 @@ const diagnosticFilter =
                 console.log("DETAIL_SOURCE: NETWORK", next.id);
             }
 
+            // The engine title changes before the reel reveals the new card.
+            await expect(card.locator(`[data-selected-film="${next.id}"]`))
+                .toBeVisible({timeout: 30000});
             await expect(card).toContainText(next.title);
 
             expect(

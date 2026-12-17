@@ -111,6 +111,7 @@ test("FT-06.10 Reviews page filters and reads saved reviews separately from draf
     console.log("PASS: The episode reader masks spoilers, renders only supported formatting and returns focus to its card");
 
     await search.fill("");
+    await expect(search).toHaveValue("");
     await filter("drafts").click();
     await expect(subjects).toHaveText([DRAFT_TITLE]);
     await entries.click();

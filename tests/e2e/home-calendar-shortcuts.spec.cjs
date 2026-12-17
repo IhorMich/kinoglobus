@@ -21,6 +21,7 @@ test("HOME-DESIGN-10 Movie and TV calendar shortcuts", async ({page, context}) =
     await installHttpMock(context);
     await context.addInitScript(key => {
         if (location.origin === "http://127.0.0.1:4173") {
+            localStorage.setItem("kgGlobeQuality", "economy");
             localStorage.setItem("tmdbKey", JSON.stringify(key));
         }
     }, API_KEY);
@@ -34,7 +35,13 @@ test("HOME-DESIGN-10 Movie and TV calendar shortcuts", async ({page, context}) =
     const calendar = page.locator("#kg-personal-calendar[open]");
     await expect(movie).toHaveAccessibleName("Открыть календарь");
     await expect(movie).toHaveCSS("width", "44px");
-    await movie.click();
+    async function openCalendar(button) {
+        // Keep the 44px shortcut clear of the sticky header and bottom bar.
+        await button.evaluate(node => node.scrollIntoView({block:"center", behavior:"instant"}));
+        await button.click({trial:true});
+        await button.click();
+    }
+    await openCalendar(movie);
     await expect(calendar).toHaveAccessibleName("Мой календарь");
     const expand = calendar.locator("[data-mc-expand]");
     const date = value => calendar.locator(`[data-mc-date="${value}"]`);
@@ -65,7 +72,7 @@ test("HOME-DESIGN-10 Movie and TV calendar shortcuts", async ({page, context}) =
         const actions = node.querySelector(".kg-sh-schedule-actions").getBoundingClientRect();
         return title.right <= actions.left && actions.right <= node.getBoundingClientRect().right;
     })).toBe(true);
-    await series.click();
+    await openCalendar(series);
     await expect(calendar).toHaveAccessibleName("Мой календарь");
     await expectDateTile(date(today));
     await expect(date(today)).toHaveAttribute("aria-pressed", "true");

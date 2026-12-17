@@ -132,7 +132,10 @@ test("FT-05.02.3 Exact production facts, credits and preferred RU age rating", a
     await ui.trailer.locator('[data-trailer-action="play"]').click();
     await expect(ui.trailer.locator("iframe")).toBeVisible();
     await expect(ui.badge).toBeHidden();
-    await ui.card.locator('[data-trailer-action="close"]').click();
+    const close = ui.card.locator('[data-trailer-action="close"]');
+    await close.evaluate(button => button.scrollIntoView({block: "center", behavior: "instant"}));
+    await close.click({trial: true});
+    await close.click();
     await expect(ui.trailer.locator("iframe")).toHaveCount(0);
     await expect(ui.badge).toBeVisible();
     await expect(ui.badge).toHaveText("16+");

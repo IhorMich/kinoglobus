@@ -30,6 +30,7 @@ test("FT-04.09 Gold exclusion recovery",async({
 
   await context.addInitScript(key=>{
     if(location.origin==="http://127.0.0.1:4173"){
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem(
         "tmdbKey",JSON.stringify(key)
       );

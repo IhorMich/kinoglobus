@@ -362,7 +362,7 @@ test("HOME-DESIGN-11 six themes on Movie, TV and the release calendar", async ({
     await context.addInitScript(key => {
         if (location.origin === "http://127.0.0.1:4173") {
             localStorage.setItem("tmdbKey", JSON.stringify(key));
-            localStorage.setItem("kgGlobeQuality", JSON.stringify("economy"));
+            localStorage.setItem("kgGlobeQuality", "economy");
         }
     }, API_KEY);
     await page.emulateMedia({reducedMotion: "reduce"});

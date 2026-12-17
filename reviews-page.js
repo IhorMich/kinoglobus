@@ -318,17 +318,22 @@
   pickerSearch.addEventListener("input",renderPicker);
   picker.addEventListener("close",()=>{if(!picker.open){clearTimeout(debounce);lookup++;}});
   for(const page of [dialog,reader])page.addEventListener("error",event=>{if(event.target.tagName==="IMG")event.target.hidden=true;},true);
-  reader.addEventListener("close",()=>{
+  function restoreReaderFocus(){
     if(reader.open||!reading)return;
     const index=rows.findIndex(row=>!row.draft&&reviewKey(row)===reviewKey(reading));
     const opener=readerOpener?.isConnected ? readerOpener : dialog.querySelector(`[data-rv-open="${index}"]`);
-    opener?.focus({preventScroll:true});
     reading=readerOpener=null;
-  });
+    opener?.focus({preventScroll:true});
+  }
+  // Native dismissals also return focus. A queued close after Back is a no-op.
+  reader.addEventListener("close",restoreReaderFocus);
   reader.addEventListener("click",event=>{
     const button=event.target.closest("button");
     if(!button||!reading)return;
-    if(button.hasAttribute("data-rv-reader-back"))reader.close();
+    if(button.hasAttribute("data-rv-reader-back")){
+      reader.close();
+      restoreReaderFocus();
+    }
     else if(button.hasAttribute("data-rv-reader-edit"))edit(reading,button);
     else if(button.hasAttribute("data-rv-reader-share"))share(reading,reader.querySelector("[role=status]"));
     else if(button.hasAttribute("data-rv-reader-subject")){

@@ -46,6 +46,7 @@ for (const [locale, text] of Object.entries(labels)) {
       return base.dispatch(request);
     }}});
     await page.addInitScript(({key, locale}) => {
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem("tmdbKey", JSON.stringify(key));
       localStorage.setItem("kgInterfaceLanguage", JSON.stringify(locale));
       localStorage.setItem("kgFilmLanguage", JSON.stringify(locale));

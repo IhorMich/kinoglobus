@@ -349,6 +349,9 @@ async function verifyActionStrip(strip, expected, kind) {
 
     // FT-12.06.15.17: measure actual rendered icon pixels.
     const opticalPage = strip.page();
+    // WebKit captures both states of every action after the theme checks.
+    // Keep individual action deadlines unchanged for a stalled control.
+    if (test.info().project.use.browserName === "webkit") test.setTimeout(180000);
 
     await opticalPage.evaluate(async () => {
         await document.fonts.ready;

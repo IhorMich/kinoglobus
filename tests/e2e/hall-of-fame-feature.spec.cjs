@@ -338,6 +338,7 @@ test("FT-04.10 Hall monthly features and filmographies",async({page,context,base
 
     if(location.origin!==origin)return;
 
+    localStorage.setItem("kgGlobeQuality", "economy");
     localStorage.setItem(
       "tmdbKey",JSON.stringify("moven-test-key")
     );

@@ -38,6 +38,7 @@ test("HOME-DESIGN-08 portrait cards and artwork recovery", async ({page, context
     await context.route("**/stage-08-missing-poster.jpg", route => route.abort());
     await context.addInitScript(key => {
         if (location.origin === "http://127.0.0.1:4173") {
+            localStorage.setItem("kgGlobeQuality", "economy");
             localStorage.setItem("tmdbKey", JSON.stringify(key));
         }
     }, API_KEY);

@@ -63,6 +63,7 @@ test("FT-02.10 European palette scroll restoration",
 
   await context.addInitScript(key => {
     if (location.origin === "http://127.0.0.1:4173") {
+      localStorage.setItem("kgGlobeQuality", "economy");
       localStorage.setItem("tmdbKey", JSON.stringify(key));
     }
   }, API_KEY);

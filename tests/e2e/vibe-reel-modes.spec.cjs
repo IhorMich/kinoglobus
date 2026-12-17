@@ -152,6 +152,7 @@ for(const scenario of scenarios.flatMap(
         await context.addInitScript(origin=>{
             if(location.origin!==origin)return;
 
+            localStorage.setItem("kgGlobeQuality", "economy");
             localStorage.setItem(
                 "tmdbKey",
                 JSON.stringify("moven-test-key")

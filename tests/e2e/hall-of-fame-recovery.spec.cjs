@@ -87,6 +87,8 @@ test("FT-04.10 Hall catalogue API recovery",async({page,context,baseURL})=>{
   const requests=[];
   const creditsRequests=[];
   const personRequests=[];
+  // Keep the actor spotlight pending while checking the recovered catalogue.
+  let actorFeature;
 
   let activeCredits=0;
   let peakCredits=0;
@@ -227,6 +229,7 @@ test("FT-04.10 Hall catalogue API recovery",async({page,context,baseURL})=>{
       }
 
       personRequests.push(id);
+      if(actorFeature && featured.includes(id))await actorFeature.promise;
 
       // Empty complete credits preserve the catalogue's
       // fallback previews derived from discovered works.
@@ -352,7 +355,8 @@ test("FT-04.10 Hall catalogue API recovery",async({page,context,baseURL})=>{
 
   pass("Hall opened through real bottom navigation");
 
-  const recoveryStatus=hall.locator(".kg-hof-status");
+  const recoveryStatus=hall.locator('.kg-hof-catalog > [role="status"]');
+  await expect(recoveryStatus).toHaveCount(1);
   const recoveryMore=hall.locator("[data-hof-more]");
   const recoveryCards=hall.locator("[data-hof-card]");
 
@@ -503,15 +507,22 @@ test("FT-04.10 Hall catalogue API recovery",async({page,context,baseURL})=>{
 
   pass("Successful retry clears error and restores normal remote pagination");
 
-  await hall.locator('[data-hof-tab="actors"]').click();
-
   const recoveredActors=Array.from(
     {length:16},(_,i)=>996101+i
   );
 
-  await expect.poll(recoveryIds).toEqual(recoveredActors);
-
-  await expect(recoveryStatus).toBeHidden();
+  actorFeature=Promise.withResolvers();
+  try{
+    await tab("actors").click();
+    await expect.poll(recoveryIds).toEqual(recoveredActors);
+    await expect(hall.locator("[data-hof-spotlight] .kg-hof-status"))
+      .toHaveText("Загружаем…");
+    await expect(recoveryStatus).toBeHidden();
+  }finally{
+    actorFeature.resolve();
+    actorFeature=null;
+  }
+  await expect(hall.locator("[data-hof-spotlight] .kg-hof-spotlight")).toBeVisible();
 
   expect(requests.length).toBe(4);
   expect(creditsRequests.length).toBe(20);

@@ -173,10 +173,16 @@ test("FT-02.05 theatrical releases and recovery",
 
   console.log("PASS: Network failure state");
 
-  mode = "success";
+  // Scrolling into the releases section can load rows above it. Let WebKit
+  // settle the layout and hit-test the control before the single real click.
+  await retry.evaluate(button => button.scrollIntoView({
+    block:"center",inline:"nearest",behavior:"instant"
+  }));
+  await expect(retry).toBeInViewport({ratio:1});
+  await retry.click({trial:true});
 
   const before = requests.length;
-
+  mode = "success";
   await retry.click();
 
   await expect.poll(() => requests.length, {
@@ -187,7 +193,7 @@ test("FT-02.05 theatrical releases and recovery",
     timeout:60000
   }).toBeGreaterThan(0);
 
-  expect(requests[before]).toEqual(query);
+  expect(requests.slice(before)).toEqual([query]);
 
   await expect(retry).toHaveCount(0);
 

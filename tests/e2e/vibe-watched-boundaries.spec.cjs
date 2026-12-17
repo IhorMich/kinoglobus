@@ -551,6 +551,26 @@ for(const scenario of scenarios){
         await expectCount(candidates);
         await expectVisible(candidates);
 
+        if(series){
+            // The three suggested moods are random. Check every possible icon
+            // because a missing ligature can widen the page under the modal.
+            const layout=await card.evaluate(async node=>{
+                const icon=node.querySelector("[data-vibe-goto] .material-symbols-outlined");
+                const {fontSize,fontFamily}=getComputedStyle(icon);
+                const font=fontSize+" "+fontFamily;
+                await document.fonts.load(font);
+                const ctx=document.createElement("canvas").getContext("2d");
+                ctx.font=font;
+                const names=window.KGMoodVibeAdditions.seriesCards.map(m=>m.icon);
+                return {
+                    wide:names.filter(name=>ctx.measureText(name).width>parseFloat(fontSize)+1),
+                    overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth
+                };
+            });
+            expect(layout.wide).toEqual([]);
+            expect(layout.overflow).toBeLessThanOrEqual(1);
+        }
+
         assert.equal(await isWatched(watchedId),false);
         assert.equal(await isWatched(unseenId),false);
 
